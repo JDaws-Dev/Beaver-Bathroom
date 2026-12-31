@@ -4,6 +4,17 @@
   "framework": null,
   "redirects": [
     {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "beaverbathroomblitz.com"
+        }
+      ],
+      "destination": "https://beaversbathroomblitz.com/",
+      "permanent": true
+    },
+    {
       "source": "/:path*",
       "has": [
         {
