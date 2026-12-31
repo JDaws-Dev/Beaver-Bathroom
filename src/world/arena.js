@@ -958,12 +958,10 @@ export function arena(draw,room,actors){
       spaceBeavers(pose,other,p,q);
       const fade=guestVisibility(view,pose,other);
       draw.character(fade,()=>{
-        shadow(other.x,other.z,.94,.492);
         group(other.x,.032,other.z,q.lean,other.yaw,-q.sway,.79,()=>
           actors.beaver(t,rival.gear,'work',hypot(q.vx,q.vz)>.28,grip=>implement(rival,grip,contested),other));
       });
     }
-    shadow(pose.x,pose.z,.94,.492);
     nozzle=null;
     draw.character(null,()=>group(pose.x,.032,pose.z,p.lean,pose.yaw,-p.sway,.79,()=>
       actors.beaver(t,gear,'work',hypot(p.vx,p.vz)>.28,grip=>implement(r,grip,contested),pose)));
