@@ -485,29 +485,30 @@ export function arena(draw,room,actors){
   // camera and collision disc, which both stay on the public side of the stall.
   function stance(r){
     const p=r.player,speed=hypot(p.vx,p.vz),t=r.work?.time||0,j=r.work?.j;
-    const stall=j?.fixture==='stall',roll=j?.kind==='roll';
+    const stall=j?.fixture==='stall',roll=j?.kind==='roll',clog=j?.kind==='clog';
     const ease=x=>x*x*(3-2*x);
     const phase=j?min(t,j.duration-t):0;
-    const stride=stall?min(1,phase/(roll?.31:.45)):0,enter=ease(stride);
+    const stride=stall?min(1,phase/(roll?.31:clog?.395:.45)):0,enter=ease(stride);
     const bend=j?ease(min(1,max(0,phase-(stall?.18:0))/(stall?.28:.17))):0;
     const pace=max(min(1,speed/3.7),sin(PI*stride)),step=p.step+enter*(roll?6.28:12.56);
     let {x,z,yaw}=p;
     if(stall){
-      const lane=p.lane,offset=roll?.19:j.kind==='clog'?-.48:-.31;
+      const lane=p.lane,offset=roll?.19:clog?-.47:-.31;
       // Two fixed sides in a race, even when a late packet reveals the
       // second worker halfway through a stroke. Stagger paper refills.
-      const across=lane?(roll?.05+lane*.36:.07+lane*.54):offset;
-      const depth=roll?(lane?.47+lane*.41:.48):lane?1.13:j.kind==='clog'?1.29:1.28;
+      const across=lane?(roll?.05+lane*.36:clog?.06+lane*.54:.07+lane*.54):offset;
+      const depth=roll?(lane?.47+lane*.41:.48):clog?1.455:lane?1.13:1.28;
       x+=(j.x+across*j.side-x)*enter;
       z+=(j.z-depth*j.side-z)*enter;
-      const turn=(j.side>0?PI:0)+(roll?-.62:lane?lane*.41:0)-yaw;
+      const angle=roll?-.62:(lane||0)*(clog?.36:.41);
+      const turn=(j.side>0?PI:0)+angle-yaw;
       yaw+=Math.atan2(sin(turn),cos(turn))*enter;
     }
-    const stroke=(j?.kind==='clog'?1-2*pump(t/j.duration).compression:sin(t*(r.tool===1?18:10)))*bend,draw=sin(r.drawTime/.24*PI);
+    const stroke=sin(t*(r.tool===1?18:10))*bend,draw=sin(r.drawTime/.24*PI);
     const lift=j?.fixture==='floor'?-.08:j?.fixture==='sink'?.36:.39;
     let hand=[-.56+.08*stroke,.83+lift*bend+.08*stroke,.43+.22*bend];
     if(r.tool===0)hand=[-.39+.12*stroke,1.08-.15*bend,.49+.12*bend];
-    if(r.tool===2)hand=[-.61+.105*bend,1.01+.488*bend+.124*stroke,.46+.14*bend];
+    if(r.tool===2)hand=[-.61,1.01+.11*pace+.23*draw,.46-.09*sin(step)*pace];
     if(r.tool===3)hand=[-.55,.77+.36*bend,.54+.15*bend];
     if(r.tool===5)hand=[-.56,.87+.16*bend,.64-(r.shot?.age<.13?.083:0)];
     if(r.held){hand[1]=1.015;hand[2]=.51}
@@ -515,14 +516,64 @@ export function arena(draw,room,actors){
     const side=p.lane===1&&(r.tool===1||r.tool===2)?1:-1;
     if(side===1)hand[0]*=-1;
     if(stall&&!roll&&p.lane)hand[0]*=1-.38*bend;
-    return {x,z,yaw,step,pace,hand,side,bend,draw,tail:p.tail,keys:p.keys,
+    const compression=clog?pump(t/j.duration).compression:0;
+    const brace=clog?enter*(1-.65*compression):0;
+    return {x,z,yaw,step,pace,hand,side,bend,brace,compression,draw,tail:p.tail,keys:p.keys,
       forward:stall?1:(p.vx*sin(p.yaw)+p.vz*cos(p.yaw))/(speed||1),
       strafe:(p.vx*cos(p.yaw)-p.vz*sin(p.yaw))/(speed||1)};
   }
+  // Keep the shaft, socket and cup on one axis. The lip stays planted while
+  // the rubber collapses, carrying both paws down with the wooden handle.
+  function plunger(p,pose,j,t,contested){
+    const {hand,side,draw,pace,step,compression}=pose;
+    const working=j?.kind==='clog';
+    const phase=working?min(t,j.duration-t):0;
+    const u=max(0,min(1,(phase-.28)/.12)),reach=u*u*(3-2*u);
+    const v=max(0,min(1,(phase-.04)/.27)),lift=v*v*(3-2*v);
+    const height=.342-.174*compression,width=.55+.096*compression;
+    const topGrip=.55-.085*lift,lowerGrip=.16;
+    const axis=[.19*side,-1,.27+.13*pace*cos(step)-.43*draw];
+    let lip;
+    if(working){
+      const target=contact(j);
+      if(contested)target.x+=.225*p.lane*j.side;
+      target.y=.853;target.z+=.105*j.side;
+      lip=localPoint(target);
+      // Transform the working angle into the moving torso's coordinate system.
+      const braced=localPoint({x:target.x+.042*side*j.side,y:target.y+.79,z:target.z+.315*j.side});
+      for(let i=0;i<3;i++)axis[i]+=(lip[i]-braced[i]-axis[i])*reach;
+      // Lift before crossing the rim. Only lock to the bowl once the
+      // attendant has stepped up, so the reach never stretches across the stall.
+      hand[0]+=(.25*side-hand[0])*lift;
+      hand[1]+=(2.04-hand[1])*lift;
+      hand[2]+=(.91-hand[2])*lift;
+    }
+    const length=hypot(...axis);
+    for(let i=0;i<3;i++){
+      axis[i]/=length;
+      if(working)hand[i]+=(lip[i]-axis[i]*(height+topGrip)-hand[i])*reach;
+    }
+
+    const socket=hand.map((v,i)=>v+axis[i]*topGrip);
+    group(...socket,Math.acos(-axis[1]),Math.atan2(-axis[0],-axis[2]),0,1,()=>{
+      add('cup','#af3e28',0,-height/2,0,width,height,width,-4);
+      pipe('#ddb469',0,.39,0,.078,.8,.078,1);
+      pipe('#852c23',0,.006,0,.15,.066,.15,-4);
+      pipe('#244641',0,.59,0,.104,.34,.104,-4);
+      for(const y of [.42,.76])pipe('#e4a343',0,y,0,.112,.025,.112,2);
+      pipe('#244641',0,.79,0,.108,.053,.108,-4);
+    });
+    const grip={axis};
+    if(lift>0){
+      grip.support=socket.map((v,i)=>v-axis[i]*lowerGrip);
+      grip.weight=lift;
+    }
+    return grip;
+  }
   function implement(r,pose,contested){
     const p=r.player,j=r.work?.j,t=r.work?.time||0,n=j?.kind==='cart'?3:r.tool;
-    const seal=j?.kind==='clog'?pump(t/j.duration).compression:0;
-    const a=j?.kind==='clog'?1-2*seal:sin(t*(n===1?18:10));
+    if(n===2)return plunger(p,pose,j,t,contested);
+    const a=sin(t*(n===1?18:10));
     const mop=j?.tool===0?mopTarget(j,t/j.duration):null;
     const {hand,bend,pace,step,draw}=pose;
     if(n===5){
@@ -539,13 +590,12 @@ export function arena(draw,room,actors){
       });
       return {axis:[0,1,-.16-.29*bend],trigger};
     }
-    let x=n===0?.67:n===2?-.74:-.81+p.tail*.26+p.sway;
+    let x=n===0?.67:-.81+p.tail*.26+p.sway;
     if(pose.side===1)x*=-1;
-    let y=n===0?.077:n===2?.18:.34,z=(n===0?1.35:n===2?.77:1.19)-p.lean*.6;
+    let y=n===0?.077:.34,z=(n===0?1.35:1.19)-p.lean*.6;
     y+=pace*(.18+.08*cos(step))+.2*draw;z-=draw*.38;
     if(j&&n!==3&&n!==4){
       const target=mop||contact(j);
-      if(contested&&j.kind==='clog')target.x+=.225*p.lane*j.side;
       const [tx,ty,tz]=localPoint({...target,y:n===0?.056:target.y??.02});
       x+=(tx+(n===1?.26*a:0)-x)*bend;
       y+=(ty+(n===0?0:n===1?.138:-.115+.112*a)-y)*bend;
@@ -586,20 +636,19 @@ export function arena(draw,room,actors){
       x=hand[0];y=hand[1]+(j?.kind==='soap'?.36:.298);z=hand[2]+.03;
     }
     // Join the shaft to the socket, not to the center of the tool head.
-    const socket=n===0?.15:n===2?.242-.11*seal*bend:n===4?.256:.076;
+    const socket=n===0?.15:n===4?.256:.076;
     const ux=x-hand[0],uy=y+socket-hand[1],uz=z-hand[2];
     const d=max(.001,hypot(ux,uy,uz));
     const grip=n===3?{palm:true}:{axis:[ux/d,uy/d,uz/d]};
     if(n!==3){
-      const extra=n===0?.44:n===2?.33-.152*bend:.19;
-      if(n===0||n===2&&bend>0){
+      const extra=n===0?.44:.19;
+      if(n===0){
         const fraction=min(.49,.49/d);
-        const weight=n===0?1:bend;
         grip.support=hand.map((v,i)=>v+grip.axis[i]*d*fraction);
-        grip.weight=weight;
+        grip.weight=1;
       }
       group(...hand,Math.acos(uy/d),Math.atan2(ux,uz),0,1,()=>{
-        pipe(n===0||n===2?'#ddb469':steel,0,(d-extra)/2,0,.078,d+extra,.078,n===0||n===2?1:2);
+        pipe(n===0?'#ddb469':steel,0,(d-extra)/2,0,.078,d+extra,.078,n===0?1:2);
         pipe('#244641',0,-.018,0,.104,.329,.104,-4);
         for(const k of [-1,1])pipe('#e4a343',0,-.018+.16*k,0,.112,.025,.112,2);
         pipe('#244641',0,-extra+.028,0,.105,.073,.105,-4);
@@ -620,11 +669,7 @@ export function arena(draw,room,actors){
       }else if(n===1){
         soft('#264d49',0,.041,0,.41,.188,.33);
         for(let k=-3;k<=3;k++)box(porcelain,k*.054,-.088,0,.041,.142,.279);
-      }else if(n===2){
-        const compression=seal*bend;
-        add('cup','#af3e28',0,.13+.067*compression,0,.551+.115*compression,.334-.134*compression,.55+.115*compression,-4);
-      }
-      else if(n===3&&j?.kind==='soap'){
+      }else if(n===3&&j?.kind==='soap'){
         soft('#e6bd66',0,0,0,.314,.543,.274);
         pipe('#186d62',0,.308,0,.14,.125,.14);
         pipe(porcelain,0,.4,.089,.05,.239,.046,0,PI/2);

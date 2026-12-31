@@ -357,7 +357,7 @@ export function castPair(draw,style){
     const rust=hybrid?look.fur:clay?'#99522e':woods?'#a44121':'#794428',brown=clay?'#602f20':woods?'#562723':'#402321';
     const muzzle=clay?'#ffcb86':woods?'#ffdda1':'#d89152';
     const cloth=hybrid?look.color:clay?'#eb9a26':woods?'#166c57':'#a33127',pants=hybrid?'#795337':clay?'#285874':woods?'#3b3738':'#2d414c';
-    const hips=(clay?.393:woods?.517:.597)+.048*abs(swing)-.06*load;
+    const hips=(clay?.393:woods?.517:.597)+.048*abs(swing)-.06*load+.185*(pose?.brace||0);
     const shirt=clay?.642:woods?.643:.637;
     const glove=hybrid?'#70452c':clay?rust:woods?'#66312a':'#c48738';
     group(0,hips*.68,-.15,0,.6+(pose?.tail||0)+.27*abs(pace)*sin(step-.58),0,1,()=>{
