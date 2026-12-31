@@ -53,6 +53,8 @@ export function scoreBoard(container,storage){
       list.append(row);
     }
     status.textContent=submitted?(data.improved?'Score posted!':'Your better run stays on the board.'):
+      pending[board]?'Posting makes your initials, score and time public.':
+      !data.rows.length&&board!==3?'Finish a shift and choose Post score.':
       me?.place===1?'You’re in first. Try to look busy.':board===3?'Best score from each shift added together.':'Top 10 · Faster time wins a tie.';
     if(me){
       const row=list.querySelector('.mine');
@@ -71,6 +73,7 @@ export function scoreBoard(container,storage){
       b.setAttribute('aria-pressed',String(i===index));
       modal.querySelector('nav').append(b);
     }
+    if(pending[index]?.start<Date.now()-86400000){pending[index]=null;save('run'+index,'')}
     const run=pending[index];
     const status=modal.querySelector('output'),list=modal.querySelector('.score-list');
     if(run){

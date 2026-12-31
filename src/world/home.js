@@ -1,4 +1,5 @@
 import {matchLobby} from './duel.js';
+import {playStats} from './stats.js';
 import {scoreBoard} from './scores.js';
 import {regulars} from './regulars.js';
 import {renderer,camera} from './renderer.js';
@@ -65,7 +66,8 @@ export function home(canvas,gl){
   const online=!container.hasAttribute('data-solo');
   const board=online&&!container.hasAttribute('data-local-scores')?scoreBoard(container,storage):null;
   const lobby=online?matchLobby(container,link=>launch(null,link)):null;
-  const host={back,complete,begin:board?.begin,again:quick=>lobby.again(quick)};
+  const stats=container.hasAttribute('data-stats')?playStats(storage):null;
+  const host={back,complete,stats,begin:board?.begin,again:quick=>lobby.again(quick)};
   const restroom=shift(container,draw,room,actors,reduce,host);
   const rank=()=>ranks[d.records.filter(Boolean).length];
   const starCount=()=>'<span class="star-count">★ '+profile.totalStars()+' / 9</span>';
@@ -130,7 +132,9 @@ export function home(canvas,gl){
       <h2>On your phone</h2><p>Drag on the left to walk and on the right to look. Swipe the tool belt to switch, or hold the view to open the tool wheel.</p>
       <h2>At your desk</h2><p>Move with WASD, aim with the mouse and work with Space. Press F to find a job. Scroll, press Q or E, or use 1–6 to change tools.</p>
       <h2>Extra credit</h2><p>Tap a blue callout or press R to help a traveler. If that coffee is still steaming, someone might want it back.</p>
-      <h2>High scores</h2><p>Each job pays 100 points. Favors add up to 150 more. Faster times break ties. ${board?'Post three initials after a win. Post all three shifts for a combined score. Each browser gets one entry per board.':'Your best score for each shift appears on the shift board on this device.'}</p>
+      <h2>High scores</h2><p>Each job pays 100 points. Favors add up to 150 more. Faster times break ties. ${board?'After a win you have 24 hours to post your initials, score and time publicly. Post all three shifts for a combined score. Each browser gets one entry per board.':'Your best score for each shift appears on the shift board on this device.'}</p>
+      ${stats?`<h2>Gameplay stats</h2><p>We count finishes, timeouts, exits, jobs and tool mistakes by shift and input type. These totals are separate from leaderboard initials.</p>
+      <button data-stats-toggle aria-pressed="${stats.enabled}" ${stats.restricted?'disabled':''}>Share gameplay stats · ${stats.enabled?'On':'Off'}</button>`:''}
       <h2>Promotions</h2><p>Finish to unlock the next shift. Earn a star for completion, one for never spraying a guest and one for saving a quarter of the time. Each shift unlocks a look. Earn all nine stars for the Astronaut suit. Try on anything in the Locker.</p>
       <p>Wearing ${name(d.gear.special)||name(d.gear.hat)+' and '+name(d.gear.shirt)}. Your career saves on this device.</p></div>`;
     }
@@ -159,6 +163,10 @@ export function home(canvas,gl){
     const b=e.target.closest('button');
     if(!b)return;
     const a=b.dataset;
+    if('statsToggle'in a){
+      stats.toggle();b.setAttribute('aria-pressed',String(stats.enabled));
+      b.textContent='Share gameplay stats · '+(stats.enabled?'On':'Off');return;
+    }
     if('race'in a){lobby.open();return}
     if('scores'in a){board.open(selected);return}
     if('go'in a){launch(e);return}
@@ -229,7 +237,8 @@ export function home(canvas,gl){
   });
   renderMenu();
   const params=new URLSearchParams(location.search);
-  if(lobby&&params.has('cup'))lobby.open();
+  if(board&&params.has('scores'))board.open(0);
+  else if(lobby&&params.has('cup'))lobby.open();
   else if(params.has('rush'))launch();
   return dt=>{
     const w=container.clientWidth,h=container.clientHeight;

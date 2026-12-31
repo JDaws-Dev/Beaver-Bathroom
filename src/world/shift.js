@@ -72,8 +72,10 @@ export function shift(container,draw,room,actors,reduce,host){
     stick.hidden=true;release();
   }
   function launch(e){
+    host.stats?.end('retry');
     if(!link)host.begin?.(level);
     audio.reset();rack.reset();game=link?createRush(()=>.5,0,link.view.seat):createRush(Math.random,level);follow.reset();
+    host.stats?.start(game.r,matchMedia('(pointer:coarse)').matches);
     if(link){
       game.r.ready=false;game.r.intro=1;
       follow.rig.yaw=follow.rig.targetYaw=0;
@@ -86,7 +88,9 @@ export function shift(container,draw,room,actors,reduce,host){
     requestLook(e);
     if(e?.isTrusted)audio.start();
   }
+  on(window,'pagehide',e=>{if(!e.persisted)host.stats?.end('quit')});
   function leave(){
+    host.stats?.end('quit');
     link?.stop();link=null;audio.reset();reset();game=null;view=null;
     container.classList.remove('rush-on');
     host.back();
@@ -134,6 +138,7 @@ export function shift(container,draw,room,actors,reduce,host){
   }
   function finish(){
     const r=game.r;
+    host.stats?.end(r.state==='won'?'win':'timeout');
     audio.finish(r.state==='won');
     if(r.state==='late'){
       panel('End of shift','Time’s up!',r.done+' of '+r.goal+' jobs done · '+r.score+' pts. Finish all '+r.goal+' before the buzzer to post a score.',
@@ -222,6 +227,7 @@ export function shift(container,draw,room,actors,reduce,host){
     const r=game.r;
     if(needsStock(r,j)||!inReach(r.player,j)){navigate(j,true);return}
     if(j.tool>=0&&j.tool!==r.tool){
+      host.stats?.wrong(j.tool);
       announce('Try another tool',1.2);
       return;
     }
@@ -435,6 +441,9 @@ export function shift(container,draw,room,actors,reduce,host){
       if(paused)link.pose.job=0;
       if(goal?.id>0&&!r.jobs.includes(goal)){cancelRoute();announce('Rival got there first')}
       if(v.end){
+        host.stats?.clean();
+        host.stats?.end(v.end==='done'?(r.done===r.opponent?'tie':r.done>r.opponent?'win':'loss'):v.end);
+
         r.state='result';paused=false;audio.finish(false);link.stop(false);
         const result=r.done===r.opponent?'It’s a tie!':r.done>r.opponent?'You win!':'Rival wins!';
         panel('Porcelain Cup',v.end==='done'?result:v.end==='left'?'Player left':'Connection lost',
@@ -469,6 +478,7 @@ export function shift(container,draw,room,actors,reduce,host){
     let bonus=0,reason;
     for(const e of r.events.splice(0)){
       if(e.type==='clean'){
+        host.stats?.clean();
         announce(e.j.kind==='cart'?'Supplies loaded':link?e.j.location+' · +1 job':e.j.kind==='clog'&&e.j.i===4?'Duck rescued · +100':e.j.kind==='litter'?'Trash collected · +100':e.j.location+' · +100',1.08);
         audio.complete(e.j);
       }else if(e.type==='bonus'){

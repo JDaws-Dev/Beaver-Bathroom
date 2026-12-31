@@ -106,6 +106,7 @@ article button[aria-pressed=true] small{color:#775020}
 .guide-tools svg{width:31px;height:31px;flex:none;padding:3px;border-radius:6px;background:#0d302b}
 .guide-tools b{color:#ffdd98;margin-right:6px}
 .manual{touch-action:pan-y}
+.manual [data-stats-toggle]{min-height:44px;padding:7px 12px;margin-bottom:14px;font-size:14px}
 /* The animated title is staged across the room. Only controls intercept taps. */
 #game-container #title-screen[data-page=home]{
  padding:0;display:block;background:
@@ -216,6 +217,8 @@ article button[aria-pressed=true] small{color:#775020}
  #marquee nav button{font-size:clamp(12px,3.57vw,19px)}
 }
 @media(max-width:380px){
+ .score-head,.score-list>div{grid-template-columns:18% 29% 21% 32%;padding-inline:6px}
+ .score-head{font-size:10px;letter-spacing:0}
  .leaders{padding:12px;font-size:12px}.leaders button{font-size:12px}
  #receipt .receipt-actions button{padding:4px;font-size:12px}
 }
