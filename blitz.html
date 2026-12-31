@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en" class="mode3d">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#103b37">
+<title>Beaver’s Bathroom Blitz | Play the 3D Rest Stop Game</title>
+<meta name="description" content="Clock in as Beaver at a busy roadside stop. Unclog toilets, mop spills and beat the tour bus rush in this 3D game for phone and desktop.">
+<link rel="canonical" href="https://beaversbathroomblitz.com/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Beaver’s Bathroom Blitz">
+<meta property="og:title" content="Beaver’s Bathroom Blitz">
+<meta property="og:description" content="One beaver. Six tools. A busload of trouble. Can you keep the rest stop clean? Play in your browser.">
+<meta property="og:url" content="https://beaversbathroomblitz.com/">
+<meta property="og:image" content="https://beaversbathroomblitz.com/images/blitz-share.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Beaver holds up his plunger beside the red and gold Bathroom Blitz sign.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Beaver’s Bathroom Blitz">
+<meta name="twitter:description" content="One beaver. Six tools. A busload of trouble. Play the 3D rest stop game in your browser.">
+<meta name="twitter:image" content="https://beaversbathroomblitz.com/images/blitz-share.png">
+<meta name="twitter:image:alt" content="Beaver holds up his plunger beside the red and gold Bathroom Blitz sign.">
+<link rel="icon" type="image/png" sizes="16x16" href="/images/blitz-icon-16.png">
+<link rel="icon" type="image/png" sizes="32x32" href="/images/blitz-icon-32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/images/blitz-icon-180.png">
+<link rel="manifest" href="/blitz.webmanifest">
+<link rel="stylesheet" href="/src/world/world.css">
+<link rel="stylesheet" href="/src/world/home.css">
+</head>
+<body>
+<main id="game-container">
+  <canvas id="world" aria-hidden="true"></canvas>
+  <section id="title-screen" aria-label="Staff room" hidden></section>
+  <section id="receipt" hidden></section>
+  <section id="boot" role="status">
+    <img src="/src/world/sign.svg" alt="Beaver’s Bathroom Blitz">
+    <div class="road" aria-hidden="true"><i></i></div>
+    <strong>Opening the travel stop…</strong>
+    <small>Every great road trip starts with a bathroom break.</small>
+    <button hidden>Try again</button>
+  </section>
+  <noscript>Turn on JavaScript to play Beaver’s Bathroom Blitz. The 3D game also needs WebGL 2.</noscript>
+</main>
+<script type="module" src="/src/world/start.js"></script>
+</body></html>

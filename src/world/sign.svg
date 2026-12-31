@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 456" fill-rule="evenodd" stroke-linejoin="round">
+<title>Beaver’s Bathroom Blitz</title>
+<defs>
+ <linearGradient id="paper" x2="0" y2="1"><stop stop-color="#fff"/><stop offset=".53" stop-color="#fffdf0"/><stop offset="1" stop-color="#ffdda2"/></linearGradient>
+ <linearGradient id="brass" x2="0" y2="1"><stop stop-color="#ffffae"/><stop offset=".32" stop-color="#ffdf42"/><stop offset=".63" stop-color="#ffbc13"/><stop offset="1" stop-color="#ff8a0d"/></linearGradient>
+ <linearGradient id="red" x2="0" y2="1"><stop stop-color="#ff5728"/><stop offset=".61" stop-color="#eb3019"/><stop offset="1" stop-color="#ba1823"/></linearGradient>
+ <path id="B" d="M1 2H47Q78 2 78 27Q78 44 64 49Q81 54 81 73Q81 98 51 98H1ZM29 21V40H40Q50 40 50 30Q50 21 40 21ZM29 58V79H41Q52 79 52 68Q52 58 41 58Z"/>
+ <path id="A" d="M0 98L20 2H65L85 98H55L52 81H32L30 98ZM35 60H49L42 21Z"/>
+ <path id="T" d="M0 2H78V28H54V98H24V28H0Z"/>
+ <path id="H" d="M1 2H30V37H51V2H80V98H51V62H30V98H1Z"/>
+ <path id="R" d="M1 98V2H45Q79 2 79 36Q79 56 64 63L83 98H51L36 69H30V98ZM30 24V48H39Q50 48 50 36Q50 24 39 24Z"/>
+ <path id="O" d="M0 48Q0 0 41 0Q82 0 82 48V52Q82 100 41 100Q0 100 0 52ZM30 39V61Q30 77 41 77Q52 77 52 61V39Q52 23 41 23Q30 23 30 39Z"/>
+ <path id="M" d="M1 98V2H40L53 49L66 2H104V98H77V44L62 98H43L28 44V98Z"/>
+ <path id="L" d="M1 2H33V72H74V98H1Z"/>
+ <path id="I" d="M2 2H35V98H2Z"/>
+ <path id="Z" d="M1 2H80V24L40 74H80V98H0V76L41 26H1Z"/>
+ <path id="E" d="M2 2H72V25H30V39H66V60H30V75H74V98H2Z"/>
+ <path id="V" d="M0 2H31L43 72L55 2H86L65 98H21Z"/>
+ <path id="S" d="M6 66Q28 78 43 76Q56 74 43 67L22 58Q1 49 1 32Q1 0 42 0Q61 0 77 8L70 31Q57 24 42 24Q27 24 34 31L58 41Q81 49 81 69Q81 100 40 100Q18 100 0 91Z"/>
+ <path id="star" d="M0-24L7-8 25-7 11 5 15 23 0 14-15 23-11 5-25-7-7-8Z"/>
+ <g id="top"><use href="#B"/><use href="#E" x="87"/><use href="#A" x="167"/><use href="#V" x="246"/><use href="#E" x="337"/><use href="#R" x="419"/><path d="M507 2h24l-10 37h-16Z"/><use href="#S" x="534"/></g>
+ <g id="bath">
+  <use href="#B" transform="translate(0 16) rotate(-4)"/>
+  <use href="#A" transform="translate(90 10) rotate(-3)"/>
+  <use href="#T" transform="translate(174 6) rotate(-2)"/>
+  <use href="#H" transform="translate(259 2) rotate(-1)"/>
+  <use href="#R" transform="translate(347 1) rotate(.6)"/>
+  <use href="#O" transform="translate(436 4) rotate(1.6)"/>
+  <use href="#O" transform="translate(525 8) rotate(2.7)"/>
+  <use href="#M" transform="translate(614 14) rotate(4)"/>
+ </g>
+ <g id="blitz"><use href="#B"/><use href="#L" x="88"/><use href="#I" x="167"/><use href="#T" x="210"/><use href="#Z" x="295"/></g>
+ <path id="plate" d="M128 61Q420-6 712 61L689 145H151Z"/>
+ <path id="badge" d="M18 133Q420 78 822 133L803 264L732 266 685 406Q403 440 94 413L121 268 36 264Z"/>
+ <g id="wing"><path d="M0 0H102L93 22H40ZM27 36H87L78 54H56Z"/></g>
+</defs>
+<g stroke="#082435" stroke-width="14">
+ <use href="#plate" fill="url(#red)"/>
+ <use href="#plate" stroke="#ffb833" stroke-width="5" fill="none"/>
+ <use href="#badge" y="12" fill="#051829"/>
+ <use href="#badge" fill="#102d41"/>
+ <use href="#badge" stroke="#fff1af" stroke-width="5" fill="none"/>
+</g>
+<g fill="#ffd04a" stroke="#ac2815" stroke-width="4"><use href="#star" transform="translate(195 84) rotate(-12) scale(.87)"/><use href="#star" transform="translate(645 84) rotate(12) scale(.87)"/></g>
+<g transform="translate(236 49) scale(.60 .50)">
+ <use href="#top" y="6" fill="#94221c" stroke="#94221c" stroke-width="7"/>
+ <use href="#top" fill="#fff9d9"/>
+</g>
+<g transform="translate(43 115) scale(1.048 1.18)">
+ <use href="#bath" y="9" fill="#b27235" stroke="#051928" stroke-width="7"/>
+ <use href="#bath" y="5" fill="#dca358"/>
+ <use href="#bath" fill="url(#paper)" stroke="#fffbed" stroke-width="2"/>
+</g>
+<g transform="translate(182 246) skewX(-12) scale(1.43 1.49)">
+ <use href="#blitz" y="6" fill="#8e2118" stroke="#0b2133" stroke-width="11"/>
+ <use href="#blitz" y="8" fill="#bc3313" stroke="#a72612" stroke-width="2"/>
+ <use href="#blitz" y="4" fill="#ef5511"/>
+ <use href="#blitz" fill="url(#brass)" stroke="#ffe568" stroke-width="2.2"/>
+</g>
+<g fill="url(#brass)"><use href="#wing" transform="translate(9 296)"/><use href="#wing" transform="translate(818 296) scale(-1 1)"/></g>
+</svg>
