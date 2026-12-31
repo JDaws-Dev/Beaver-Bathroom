@@ -1,14 +1,16 @@
 // A single outstanding update per player. The room owns the clock and awards.
 // Rendering, turning and walking continue at the display's refresh rate.
 export function matchLobby(container,onStart){
+  const quickEnabled=container.hasAttribute('data-quick');
   const dialog=document.createElement('dialog');
   dialog.className='leaders lobby';dialog.setAttribute('aria-label','Race a friend');
   container.append(dialog);
   let current;
   async function enter(action,code){
+    const quick=action==='quick';
     const key=Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join('');
     let running=true,started=false,timer,misses=0;
-    const link=current={stop,pose:null,view:null};
+    const link=current={stop,pose:null,view:null,quick};
     function stop(leave=true){
       if(!running)return;
       running=false;clearTimeout(timer);
@@ -38,7 +40,7 @@ export function matchLobby(container,onStart){
         fail('Can’t reach the room. Try again.');return;
       }
       if(!running){
-        if(action==='create'&&data?.code){code=data.code;send('leave').catch(()=>{})}
+        if(action!=='sync'&&data?.code){code=data.code;send('leave').catch(()=>{})}
         return;
       }
       if(!data||data.error){fail(data?.error||'Room unavailable');return}
@@ -47,12 +49,12 @@ export function matchLobby(container,onStart){
       if(data.end){stop(false);if(!started)open('Room closed.');return}
       if(!data.rival){
         const label=dialog.querySelector('output');
-        label.textContent='Waiting for a friend…';
-        dialog.querySelector('.room-code').textContent=code;
+        label.textContent=quick?'Waiting for a rival… Tap Quick match on the other device.':'Waiting for a friend…';
+        if(!quick)dialog.querySelector('.room-code').textContent=code;
       }else if(!started){
         started=true;current=null;dialog.close();onStart(link);
       }
-      timer=setTimeout(poll,started?Math.max(12,95-(performance.now()-sent)):500);
+      timer=setTimeout(poll,started?Math.max(20,180-(performance.now()-sent)):950);
     }
     dialog.querySelector('.options').hidden=true;
     dialog.querySelector('output').textContent='Connecting…';
@@ -62,19 +64,20 @@ export function matchLobby(container,onStart){
     current?.stop();current=null;
     dialog.innerHTML=`<header><b>Porcelain Cup</b><button aria-label="Close">×</button></header>
       <p>Two Beavers. One restroom. The bus gets here in <b>90 seconds</b>. Clean more jobs than your friend to win.</p>
-      <div class="options"><button class="create">Create room</button>
+      <div class="options">${quickEnabled?'<button class="quick">Quick match</button>':''}<button class="create">Create room</button>
         <form><input aria-label="Room code" placeholder="CODE" maxlength="5" required pattern="[0-9A-F]{5}" autocomplete="off" autocapitalize="characters"><button>Join room</button></form></div>
       <strong class="room-code"></strong><output aria-live="polite"></output>`;
     dialog.querySelector('header button').onclick=()=>dialog.close();
     dialog.querySelector('output').textContent=message;
     dialog.querySelector('.create').onclick=()=>enter('create');
+    if(quickEnabled)dialog.querySelector('.quick').onclick=()=>enter('quick');
     const input=dialog.querySelector('input');
     input.oninput=()=>input.value=input.value.toUpperCase().replace(/[^0-9A-F]/g,'');
     dialog.querySelector('form').onsubmit=e=>{e.preventDefault();enter('join',input.value)};
     if(!dialog.open)dialog.showModal();
   }
-  dialog.onclose=()=>{current?.stop();current=null};
-  return {open,get active(){return dialog.open}};
+  dialog.onclose=()=>{if(!dialog.open){current?.stop();current=null}};
+  return {open,again(quick){open();if(quickEnabled&&quick)enter('quick')},get active(){return dialog.open}};
 }
 
 export const raceGear=[{hat:'hat-cap',shirt:'shirt-polo'},{hat:'hat-visor',shirt:'shirt-artios'}];

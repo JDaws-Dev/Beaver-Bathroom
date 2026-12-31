@@ -179,7 +179,7 @@ article button[aria-pressed=true] small{color:#775020}
 #marquee nav button{gap:.32em;padding-inline:4px;font-size:clamp(12px,min(1.36vw,2.42dvh),20px)}
 #marquee [data-scores] svg{color:#ffda65}
 #receipt .receipt-actions{grid-template-columns:1.14fr 1.16fr .78fr}
-#game-container[data-solo] #receipt .receipt-actions{grid-template-columns:1fr 1fr}
+#game-container:is([data-local-scores],[data-solo]) #receipt .receipt-actions{grid-template-columns:1fr 1fr}
 #receipt [data-scores]{color:#ffdb7f}
 #receipt article{max-height:calc(100dvh - 32px - env(safe-area-inset-bottom) - env(safe-area-inset-top))}
 .leaders::backdrop{background:#031824a8}
@@ -243,7 +243,14 @@ article button[aria-pressed=true] small{color:#775020}
 }
 #marquee [data-race]:hover{filter:brightness(1.14)}
 .lobby .options:not([hidden]){display:flex;flex-direction:column;gap:14px}
-.lobby .create{font-size:19px;background:#fac23e;color:#2d240d;min-height:50px}
+.lobby .options button:first-child{font-size:19px;background:#fac23e;color:#2d240d;min-height:50px}
+.lobby .quick+.create{font-size:16px}
+@media(max-height:420px) and (orientation:landscape){
+ .lobby .options:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:8px}
+ .lobby .options form,.lobby .create:first-child{grid-column:1/-1}
+ .leaders.lobby{padding:12px;gap:7px}
+ .lobby .options button:first-child{min-height:42px;font-size:16px}
+}
 .lobby p{margin:0 0 8px;line-height:1.45;font-size:16px}
 .lobby input{width:42%;letter-spacing:.14em}
 .lobby .room-code{font:900 clamp(38px,10vw,60px) monospace;letter-spacing:.14em;text-align:center}

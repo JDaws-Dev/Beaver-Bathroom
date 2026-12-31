@@ -63,9 +63,9 @@ export function home(canvas,gl){
     }catch{}
   }
   const online=!container.hasAttribute('data-solo');
-  const board=online?scoreBoard(container,storage):null;
+  const board=online&&!container.hasAttribute('data-local-scores')?scoreBoard(container,storage):null;
   const lobby=online?matchLobby(container,link=>launch(null,link)):null;
-  const host={back,complete,begin:board?.begin};
+  const host={back,complete,begin:board?.begin,again:quick=>lobby.again(quick)};
   const restroom=shift(container,draw,room,actors,reduce,host);
   const rank=()=>ranks[d.records.filter(Boolean).length];
   const starCount=()=>'<span class="star-count">★ '+profile.totalStars()+' / 9</span>';
@@ -98,7 +98,7 @@ export function home(canvas,gl){
         <div class="start-row"><button id="play-rush" data-go>${icon('play')} Clock in</button>${online?`<button data-race aria-label="Race a friend">1v1</button>`:''}</div>
         <nav aria-label="Staff room">
           <button data-tab="jobs">${icon('board')}Shifts</button>
-          ${online?`<button data-scores aria-label="Leaderboard">${icon('cup')}Scores</button>`:''}
+          ${board?`<button data-scores aria-label="Leaderboard">${icon('cup')}Scores</button>`:''}
           <button data-tab="locker">${icon('shirt')}Locker</button>
           <button data-tab="guide">${icon('guide')}Help</button>
         </nav>
@@ -130,7 +130,7 @@ export function home(canvas,gl){
       <h2>On your phone</h2><p>Drag on the left to walk and on the right to look. Swipe the tool belt to switch, or hold the view to open the tool wheel.</p>
       <h2>At your desk</h2><p>Move with WASD, aim with the mouse and work with Space. Press F to find a job. Scroll, press Q or E, or use 1–6 to change tools.</p>
       <h2>Extra credit</h2><p>Tap a blue callout or press R to help a traveler. If that coffee is still steaming, someone might want it back.</p>
-      <h2>High scores</h2><p>Each job pays 100 points. Favors add up to 150 more. Faster times break ties. ${online?'Post three initials after a win. Post all three shifts for a combined score. Each browser gets one entry per board.':'Your best score for each shift appears on the shift board on this device.'}</p>
+      <h2>High scores</h2><p>Each job pays 100 points. Favors add up to 150 more. Faster times break ties. ${board?'Post three initials after a win. Post all three shifts for a combined score. Each browser gets one entry per board.':'Your best score for each shift appears on the shift board on this device.'}</p>
       <h2>Promotions</h2><p>Finish to unlock the next shift. Earn a star for completion, one for never spraying a guest and one for saving a quarter of the time. Each shift unlocks a look. Earn all nine stars for the Astronaut suit. Try on anything in the Locker.</p>
       <p>Wearing ${name(d.gear.special)||name(d.gear.hat)+' and '+name(d.gear.shirt)}. Your career saves on this device.</p></div>`;
     }
@@ -206,7 +206,7 @@ export function home(canvas,gl){
       <div class="meta"><span class="rating">${stars(result.stars)}</span><span>${points} pts</span><span>${precise(Math.round(elapsed*1000))}</span></div>
       <em class="review">${review}</em></div>
       ${rewards.length?`<div class="rewards">${rewards.map(c=>`<button data-wear="${c.id}"><span><small>Unlocked</small>${c.name}</span><b>Wear now</b></button>`).join('')}</div>`:''}
-      <button class="major">${next?'Next · '+next.name:'Choose a shift'}</button><div class="receipt-actions"><button data-replay>Play again</button>${online?`<button data-scores>${points<0?'Scores':'Post score'}</button>`:''}<button class="home">Home</button></div></article>`;
+      <button class="major">${next?'Next · '+next.name:'Choose a shift'}</button><div class="receipt-actions"><button data-replay>Play again</button>${board?`<button data-scores>${points<0?'Scores':'Post score'}</button>`:''}<button class="home">Home</button></div></article>`;
     const buttons=receipt.querySelectorAll('[data-wear]');
     for(const b of buttons)b.onclick=()=>{
       if(!profile.equip(b.dataset.wear))return;
@@ -218,7 +218,7 @@ export function home(canvas,gl){
     };
     receipt.querySelector('.major').onclick=e=>{if(next){selected++;launch(e)}else{back();page='jobs';renderMenu()}};
     receipt.querySelector('[data-replay]').onclick=launch;
-    if(online)receipt.querySelector('[data-scores]').onclick=()=>board.open(selected);
+    if(board)receipt.querySelector('[data-scores]').onclick=()=>board.open(selected);
     receipt.querySelector('.home').onclick=back;
     receipt.querySelector('.major').focus({preventScroll:true});
   }
@@ -228,7 +228,9 @@ export function home(canvas,gl){
     if(e.key==='Escape')back();
   });
   renderMenu();
-  if(new URLSearchParams(location.search).has('rush'))launch();
+  const params=new URLSearchParams(location.search);
+  if(lobby&&params.has('cup'))lobby.open();
+  else if(params.has('rush'))launch();
   return dt=>{
     const w=container.clientWidth,h=container.clientHeight;
     if(!w||!h)return;

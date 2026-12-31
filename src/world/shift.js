@@ -438,7 +438,8 @@ export function shift(container,draw,room,actors,reduce,host){
         r.state='result';paused=false;audio.finish(false);link.stop(false);
         const result=r.done===r.opponent?'It’s a tie!':r.done>r.opponent?'You win!':'Rival wins!';
         panel('Porcelain Cup',v.end==='done'?result:v.end==='left'?'Player left':'Connection lost',
-          'Jobs cleaned · You '+r.done+' · Rival '+r.opponent,[]);
+          'Jobs cleaned · You '+r.done+' · Rival '+r.opponent,
+          [[link.quick?'Quick match again':'Back to 1v1',()=>{const quick=link.quick;leave();host.again(quick)}]]);
       }else if(!r.ready)announce((v.seat?'You’re teal':'You’re red')+' · '+Math.ceil(-v.elapsed),.16);
     }
     if(active()){
