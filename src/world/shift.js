@@ -492,7 +492,7 @@ export function shift(container,draw,room,actors,reduce,host){
       else if(goal)follow.face(p,path.length>1?{...path[0],y:1}:goal);
       const edge=freeLook&&!goal&&hover&&hover.y>90&&hover.y<h-105?(hover.x<23?-1:hover.x>w-23?1:0):0;
       if(!rack.open)follow.orbit(edge*1.95*dt,0);
-      follow.update(dt,p,reduce.matches,r.work?.j||goal);
+      follow.update(dt,p,reduce.matches,r.work?.j||goal,r.work);
       if(!started)p.yaw=follow.rig.yaw+PI;
     }
     if(link&&r.intro&&(r.moving||goal||r.work||keys.size||drag.size||Math.abs(follow.rig.targetYaw)>.02)){

@@ -36,7 +36,7 @@ uniform vec2 viewport;
 uniform float mirrorClip;
 uniform bool hasMirror;
 uniform int wetCount;
-uniform vec4 wetTiles[9];
+uniform vec4 wetTiles[11];
 flat in vec4 tint;
 flat in float actor;
 in vec4 shade;
@@ -243,7 +243,7 @@ void main(){
         }
         float streak=pow(.5+.5*cos(53.*pos.x+5.*sin(pos.z*2.6)),8.);
         float lamp=1.-smoothstep(.073,.119,max(f.x*.49,f.y));
-        vec3 glaze=rgb*vec3(.51,.76,.88)+vec3(.09,.135,.17)+.43*lamp+.085*streak;
+        vec3 glaze=rgb*vec3(.70,.81,.87)+vec3(.04,.075,.112)+.31*lamp+.075*streak;
         rgb=mix(rgb,glaze,film);
       }
     }
@@ -480,14 +480,30 @@ export function renderer(canvas, gl){
     const a=2*PI*u,b=PI*(v-.5),x=sin(a)*cos(b),z=cos(a)*cos(b);
     return [x*.5,.195*sin(b)-.44*x*x-.11*z,z*.5,x+.34*x*sin(b),sin(b),z+.05*sin(b)];
   }));
-  geometry('orb',surface(20,14,(u,v)=>{
+  function sphere(u,v){
     const a=u*PI*2,b=(v-.5)*PI;
     const p=[sin(a)*cos(b),sin(b),cos(a)*cos(b)];
     return [...p.map(x=>x*.5),...p];
-  }));
-  geometry('pipe',lathe([[0,-.5],[.46,-.5],[.5,-.47],[.5,.47],[.46,.5],[0,.5]]));
+  }
+  geometry('orb',surface(20,14,sphere));
+  const tube=[[0,-.5],[.46,-.5],[.5,-.47],[.5,.47],[.46,.5],[0,.5]];
+  geometry('pipe',lathe(tube));
+  geometry('thinPipe',lathe(tube,12));
   geometry('cone',lathe([[0,-.5],[.47,-.5],[.5,-.45],[.09,.47],[0,.5]]));
   geometry('bowl',lathe([[0,-.5],[.25,-.5],[.39,-.3],[.5,.32],[.5,.46],[.47,.5],[.41,.48],[.38,.32],[.23,-.18],[0,-.23]],36));
+  // The same profile and smooth normals as a full-size sphere, but kept
+  // inexpensive for small water droplets and clusters of foam.
+  geometry('bead',surface(10,7,sphere));
+  // Level surface with a rounded meniscus. Overlapping liquid samples
+  // share a flat normal so the reflected ceiling runs across the whole pool.
+  geometry('film',surface(12,2,(u,v)=>{
+    const a=2*PI*u,r=v===0?0:v===.5?.435:.5;
+    return [sin(a)*r,v===1?-.4:.5,cos(a)*r,0,1,0];
+  }));
+  geometry('ripple',surface(28,5,(u,v)=>{
+    const a=u*PI*2,b=v*PI*2,r=.488+.012*cos(b);
+    return [cos(a)*r,.5*sin(b),sin(a)*r,cos(a)*cos(b),sin(b),sin(a)*cos(b)];
+  }));
   geometry('ring',surface(32,10,(u,v)=>{
     const a=u*PI*2,b=v*PI*2,r=.425+.075*cos(b);
     return [cos(a)*r,.5*sin(b),sin(a)*r,cos(a)*cos(b),sin(b),sin(a)*cos(b)];
@@ -587,6 +603,9 @@ export function renderer(canvas, gl){
     fn();parent=prev;
   }
   function add(shape,color,x,y,z,w,h,d,material=0,rx=0,ry=0,rz=0){
+    // Spend the saved triangles on the moving water, even in mirrors.
+    if(shape==='orb'&&Math.max(w,h,d)<=.2)shape='bead';
+    if(shape==='pipe'&&Math.max(w,d)<=.13)shape='thinPipe';
     const b=batches[shape],k=20*b.count++;
     if(k>=b.data.length){const data=new Float32Array(k*2);data.set(b.data);b.data=data;}
     b.data.set(transform(parent,x,y,z,rx,ry,rz,w,h,d),k);
@@ -597,8 +616,8 @@ export function renderer(canvas, gl){
   }
   const sun=camera(1,1,[0,0,2.5],.918,-.748,30,24,0,0,true);
   const drawList=Object.values(batches);
-  // Six floor jobs and at most three drips in a shift.
-  const wetData=new Float32Array(9*4);
+  // Six floor jobs, at most three drips and two in-progress swaths.
+  const wetData=new Float32Array(11*4);
   function render(view,indoor=false,wetTiles=[],clock=0){
     const light=indoor?camera(1,1,[0,0,8],1.21,-.5,34,37,0,0,true):sun;
     for(const b of drawList)if(b.count){
@@ -626,7 +645,7 @@ export function renderer(canvas, gl){
     for(let i=0;i<wetTiles.length;i++){
       const tile=wetTiles[i];
       wetData[4*i]=tile.x;wetData[4*i+1]=tile.z;
-      wetData[4*i+2]=1/tile.radius;wetData[4*i+3]=Math.min(1,(tile.dryAt-clock)/1.5);
+      wetData[4*i+2]=1/tile.radius;wetData[4*i+3]=tile.dryAt===undefined?1:Math.min(1,(tile.dryAt-clock)/1.5);
     }
     if(wetTiles.length)gl.uniform4fv(loc(main,'wetTiles[0]'),wetData);
     if(indoor)gl.uniform2f(loc(main,'attendant'),view.player.x,view.player.z);

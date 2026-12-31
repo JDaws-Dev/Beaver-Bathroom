@@ -1,3 +1,4 @@
+import { waterEffects, mopPath, mopTarget, pump } from './water.js';
 import { contact, guestVisibility } from './chase.js';
 import { stalls, sinks, urinals, islands, plan, gap } from './rush.js';
 
@@ -5,6 +6,7 @@ const {PI,sin,cos,hypot,min,max,abs}=Math;
 const porcelain='#fffdf4',steel='#a3abad',walnut='#844727',brass='#c59b51',green='#24524a';
 export function fixtures(draw,room){
   const {add,group,label}=draw;
+  const water=waterEffects(draw);
   const orb=(...a)=>add('orb',...a),box=(...a)=>add('block',...a),soft=(...a)=>add('soft',...a),pipe=(...a)=>add('pipe',...a);
   const shadow=(x,z,w,d)=>orb('#88735c',x,.008,z,w,.009,d);
   const light=(...a)=>add('ceiling',...a);
@@ -93,12 +95,13 @@ export function fixtures(draw,room){
     }
   }
   // Match the brush's path and remove deposits in the order it touches them.
-  function toiletRim(index,progress){
+  function toiletRim(index,progress,shared){
     const start=rimPhase(progress);
     for(let n=0;n<39;n++){
       const u=n/39,angle=2*PI*u;
       const patch=.52+.38*sin(angle*4+index)+.21*cos(11*angle);
-      const size=patch*min(1,max(0,(u-start)*25+1));
+      const along=shared?min(u,1-u)*2:u;
+      const size=patch*min(1,max(0,(along-start)*25+1));
       if(size<.13)continue;
       const x=.507*sin(angle),z=.611*cos(angle);
       orb(n%3?'#85502b':'#b0773e',x,.992,-1.074+z,.165*size,.026*size,.132*size,0,0,angle);
@@ -106,17 +109,19 @@ export function fixtures(draw,room){
       if(n%4===0)orb('#ad743c',x*1.13,.957,-1.074+z*1.13,.067*size,.033*size,.057*size);
     }
   }
-  function blockedBowl(t,progress){
-    const drain=min(1,max(0,(progress-.66)/.31)),left=1-drain;
-    const y=.808+left*(.139+.012*sin(t*4)+.028*sin(progress*18.5));
+  function blockedBowl(t,progress,duration){
+    const {drain,level,compression}=pump(progress),left=1-drain;
+    const y=level+.009*sin(t*4)*left;
+    if(progress)water.plunge(progress,duration);
     orb('#44aabd',0,y,-1.074,.922,.078,1.111,2);
     if(!left)return;
     // Soaked, folded paper rises visibly above the seat. It spirals down
     // through the trap on the last pump, leaving the rim clean.
-    group(0,y-.14*drain,-1.074,0,drain*4,0,left,()=>{
+    group(0,y-.14*drain-.08*compression,-1.074,0,drain*6,0,left,()=>{
       for(let k=0;k<7;k++){
         const a=k*2.399;
-        group(.21*sin(a),.073+.097*(1-k/6)+.016*sin(3*t+k),.241*cos(a),.32*sin(k),a,.5*cos(7*k),1,()=>{
+        const spread=.21+.09*min(1,progress*5);
+        group(spread*sin(a),.041+.078*(1-k/6)+.016*sin(3*t+k),spread*1.16*cos(a),.32*sin(k),a,.5*cos(7*k),1,()=>{
           soft(k%2?'#fff8dd':'#e2e1d2',0,0,0,.263,.166,.24,-6,.22);
           box('#fffdf4',.043,.093,0,.226,.031,.218,-6,-.13,0,.37);
           box('#f2eddc',-.095,.032,.04,.086,.163,.227,-6,.22,.34,-.33);
@@ -130,7 +135,7 @@ export function fixtures(draw,room){
       }
     });
   }
-  function stall(s,j,open,occupied,progress,t){
+  function stall(s,j,open,occupied,progress,t,shared=false){
     const {i}=s;
     group(s.x,0,s.z,0,s.side>0?0:PI,0,1,()=>{
       for(const side of [-1,1]){
@@ -157,10 +162,14 @@ export function fixtures(draw,room){
         add('cup',porcelain,0,.32,-1.15,.848,.658,1.13,2);
         add('bowl',porcelain,0,.597,-1.086,1.168,.599,1.38,2);
         add('ring',porcelain,0,.921,-1.074,1.205,.141,1.44,2);
-        if(j?.kind==='clog')blockedBowl(t,progress);
+        if(j?.kind==='clog')blockedBowl(t,progress,j.duration);
         else{
           orb('#b5dbd9',0,.808,-1.054,.946,.104,1.19,2);
-          if(j?.kind==='bowl')toiletRim(i,progress);
+          if(j?.kind==='bowl'){
+            toiletRim(i,progress,shared);
+            if(shared){water.suds(progress,false,-1);water.suds(progress,false,1)}
+            else water.suds(progress);
+          }
         }
         });
         group(.289,0,-.31,0,0,0,1,()=>{
@@ -222,6 +231,7 @@ export function fixtures(draw,room){
       box('#876949',0,2.155,-1.037,1.907,1.67,.073,1);
       box('#a7b8be',0,2.143,-.977,1.78,1.54,.038,9);
       if(j?.kind==='mirror'){
+        water.glass(progress,j.duration);
         for(let i=0;i<18*(1-progress);i++){
           const x=.39*sin(i*3.7),y=2.15+.325*cos(i*2.1);
           orb(i%3?'#c7c1a9':'#c8d8d9',x,y,-.947,.055+.11*abs(sin(i)),.061+.15*abs(cos(i)),.017,0,0,0,-.43);
@@ -257,7 +267,7 @@ export function fixtures(draw,room){
         soft(steel,.68,1.642,-.578,.087,.068,.358,2);
         pipe(steel,.68,1.61,-.416,.061,.078,.061,2);
       });
-      if(j?.kind==='basin')stain(s,progress);
+      if(j?.kind==='basin'){stain(s,progress);water.suds(progress,true)}
     });
   }
   function urinal(u,dirty,water,progress){
@@ -357,7 +367,7 @@ export function fixtures(draw,room){
       label('SUPPLIES',porcelain,0,.621,.44,1.201,.26);
     });
   }
-  return {hall,stall,basin,urinal,caution,handDryer,cart,rimPhase,scrubPhase,shadow,orb,box,soft,pipe};
+  return {water,hall,stall,basin,urinal,caution,handDryer,cart,rimPhase,scrubPhase,shadow,orb,box,soft,pipe};
 }
 
 // Resolve the last few inches after interpolation and the animated step
@@ -382,28 +392,28 @@ export function spaceBeavers(a,b,p,q){
 
 export function arena(draw,room,actors){
   const {add,group,label,worldPoint,localPoint}=draw;
-  const {hall,stall,basin,urinal,caution,handDryer,cart,rimPhase,scrubPhase,shadow,orb,box,soft,pipe}=fixtures(draw,room);
+  const {water,hall,stall,basin,urinal,caution,handDryer,cart,rimPhase,scrubPhase,shadow,orb,box,soft,pipe}=fixtures(draw,room);
   let nozzle;
+  // The leading edge scrubs each print separately. A growing wet area joins
+  // the regular drying tiles at completion, without creating any slip checks.
+  const washes=[];
   function floor(j,progress){
-    group(j.x,.027,j.z,0,j.id*.32,0,j.kind==='tracks'?1:max(.05,1-progress*.74),()=>{
-      if(j.kind==='coffee'){
-        orb('#975c30',0,0,0,1.49,.022,1.15,2);
-        for(let i=0;i<14;i++)orb('#9a5a31',.78*sin(i*2),0,.61*cos(i*2),.26+.19*sin(i),.019,.235);
-      }else if(j.kind==='tracks'){
-        for(let n=-2;n<3;n++)group(n*.444,.002,n%2===0?-.125:.159,0,1.63+.24*sin(n),0,max(.001,min(1,n+3-progress*5)),()=>{
+    const {x,angle,q}=mopPath(j,progress);
+    water.spill(j,progress);
+    if(q>0){
+      const radius=j.kind==='drip'?.56:1.16;
+      const offset=radius*(q-1);
+      washes.push({x:j.x+cos(angle)*offset,z:j.z-sin(angle)*offset,radius:radius*Math.sqrt(q)});
+    }
+    if(j.kind!=='tracks')return;
+    group(j.x,.027,j.z,0,angle,0,1,()=>{
+      for(let n=-2;n<3;n++){
+        const size=1-min(1,max(0,(x-n*.444+.133)*3.5));
+        if(size<.001)continue;
+        group(n*.444,.002,n%2===0?-.125:.159,0,1.63+.24*sin(n),0,size,()=>{
           orb('#956b49',0,0,-.126,.203,.025,.146);
           for(let k=0;k<5;k++)box('#8b6242',0,.004,.016+k*.049,.193-abs(k-2)*.016,.017,.037,0,0,.15);
         });
-      }
-    });
-  }
-  function puddle(j,progress){
-    const scale=max(.01,1-progress);
-    group(j.x,.025,j.z,0,0,0,scale,()=>{
-      for(const [x,z,d] of [[0,0,.45],[-.18,.03,.27],[.22,.09,.17],[.18,-.19,.081],[-.13,-.22,.065]]){
-        orb('#438fa1',x,0,z,d,.012,d*.78,2);
-        orb('#8ed5da',x,.005,z,d*.89,.013,d*.69,2);
-        orb('#e5ffff',x-d*.21,.013,z-d*.1,d*.28,.004,d*.111,3);
       }
     });
   }
@@ -493,7 +503,7 @@ export function arena(draw,room,actors){
       const turn=(j.side>0?PI:0)+(roll?-.62:lane?lane*.41:0)-yaw;
       yaw+=Math.atan2(sin(turn),cos(turn))*enter;
     }
-    const stroke=sin(t*(r.tool===1?18:10))*bend,draw=sin(r.drawTime/.24*PI);
+    const stroke=(j?.kind==='clog'?1-2*pump(t/j.duration).compression:sin(t*(r.tool===1?18:10)))*bend,draw=sin(r.drawTime/.24*PI);
     const lift=j?.fixture==='floor'?-.08:j?.fixture==='sink'?.36:.39;
     let hand=[-.56+.08*stroke,.83+lift*bend+.08*stroke,.43+.22*bend];
     if(r.tool===0)hand=[-.39+.12*stroke,1.08-.15*bend,.49+.12*bend];
@@ -511,7 +521,9 @@ export function arena(draw,room,actors){
   }
   function implement(r,pose,contested){
     const p=r.player,j=r.work?.j,t=r.work?.time||0,n=j?.kind==='cart'?3:r.tool;
-    const a=sin(t*(n===1?18:10));
+    const seal=j?.kind==='clog'?pump(t/j.duration).compression:0;
+    const a=j?.kind==='clog'?1-2*seal:sin(t*(n===1?18:10));
+    const mop=j?.tool===0?mopTarget(j,t/j.duration):null;
     const {hand,bend,pace,step,draw}=pose;
     if(n===5){
       const trigger=r.shot?.age<.143;
@@ -532,12 +544,12 @@ export function arena(draw,room,actors){
     let y=n===0?.077:n===2?.18:.34,z=(n===0?1.35:n===2?.77:1.19)-p.lean*.6;
     y+=pace*(.18+.08*cos(step))+.2*draw;z-=draw*.38;
     if(j&&n!==3&&n!==4){
-      const target=contact(j);
+      const target=mop||contact(j);
       if(contested&&j.kind==='clog')target.x+=.225*p.lane*j.side;
       const [tx,ty,tz]=localPoint({...target,y:n===0?.056:target.y??.02});
-      x+=(tx+(n===0?.63*a:n===1?.26*a:0)-x)*bend;
-      y+=(ty+(n===0?0:n===1?.138:-.176+.061*a)-y)*bend;
-      z+=(tz+(n===0?.25*cos(t*5):0)-z)*bend;
+      x+=(tx+(n===1?.26*a:0)-x)*bend;
+      y+=(ty+(n===0?0:n===1?.138:-.115+.112*a)-y)*bend;
+      z+=(tz-z)*bend;
     }
     if(j?.kind==='bowl'){
       const u=rimPhase(t/j.duration);
@@ -574,7 +586,7 @@ export function arena(draw,room,actors){
       x=hand[0];y=hand[1]+(j?.kind==='soap'?.36:.298);z=hand[2]+.03;
     }
     // Join the shaft to the socket, not to the center of the tool head.
-    const socket=n===0?.15:n===2?.242-.11*max(0,-a)*bend:n===4?.256:.076;
+    const socket=n===0?.15:n===2?.242-.11*seal*bend:n===4?.256:.076;
     const ux=x-hand[0],uy=y+socket-hand[1],uz=z-hand[2];
     const d=max(.001,hypot(ux,uy,uz));
     const grip=n===3?{palm:true}:{axis:[ux/d,uy/d,uz/d]};
@@ -593,7 +605,10 @@ export function arena(draw,room,actors){
         pipe('#244641',0,-extra+.028,0,.105,.073,.105,-4);
       });
     }
-    group(x,y,z,0,.21*a,0,1,()=>{
+    const swing=mop?.swing||0;
+    const turn=mop?mop.yaw-pose.yaw-swing:0;
+    const headYaw=mop?(Math.atan2(sin(2*turn),cos(2*turn))*.5+swing)*bend:.21*a;
+    group(x,y,z,0,headYaw,0,1,()=>{
       if(n===0){
         box('#2c7b76',0,.084,0,.893,.123,.338,-6);
         for(const side of [-1,1]){
@@ -606,7 +621,7 @@ export function arena(draw,room,actors){
         soft('#264d49',0,.041,0,.41,.188,.33);
         for(let k=-3;k<=3;k++)box(porcelain,k*.054,-.088,0,.041,.142,.279);
       }else if(n===2){
-        const compression=max(0,-a)*bend;
+        const compression=seal*bend;
         add('cup','#af3e28',0,.13+.067*compression,0,.551+.115*compression,.334-.134*compression,.55+.115*compression,-4);
       }
       else if(n===3&&j?.kind==='soap'){
@@ -638,11 +653,13 @@ export function arena(draw,room,actors){
     const behind=(x,z)=> (x-p.x)*sin(yaw)+(z-p.z)*cos(yaw);
     const progress=j=>j?max(r.work?.j===j?r.work.time:0,r.rival?.work?.j===j?r.rival.work.time:0)/j.duration:0;
     view.mirror=abs(view.eye[2]-8)>.18&&cos(yaw)*Math.sign(view.eye[2]-8)>-.53;
+    const shared=r.work?.j===r.rival?.work?.j?r.work?.j:null;
+    washes.length=0;
     hall(r.done*18/r.goal);
     for(const s of stalls){
       if(!view.mirror&&behind(s.x,s.z)>6)continue;
       const j=r.jobs.find(j=>j.fixture==='stall'&&j.i===s.i);
-      stall(s,j,r.doors[s.i],r.people.some(q=>q.stall===s.i&&q.phase==='inside'),progress(j),t);
+      stall(s,j,r.doors[s.i],r.people.some(q=>q.stall===s.i&&q.phase==='inside'),progress(j),t,!!shared&&shared===j);
     }
     for(const s of sinks){
       if(behind(s.x,s.z)>6)continue;
@@ -696,7 +713,7 @@ export function arena(draw,room,actors){
     }
     if(r.duck)duck(r.duck,t,r.round);
     if(r.drink)hotCoffee(r);
-    for(const j of r.extras||[])if(j.kind==='drip')puddle(j,progress(j));
+    for(const j of r.extras||[])if(j.kind==='drip')floor(j,progress(j));
     for(const q of r.people){
       const b=q.body||q;
       // Doors and corridor walls occlude guests normally. A passing body
@@ -717,7 +734,7 @@ export function arena(draw,room,actors){
       });
     }
     const pose=stance(r);
-    const contested=r.work&&r.rival?.work?.j===r.work.j;
+    const contested=!!shared;
     if(r.rival){
       const rival=r.rival,q=rival.player,other=stance(rival);
       spaceBeavers(pose,other,p,q);
@@ -746,13 +763,10 @@ export function arena(draw,room,actors){
         orb(i%3?'#8be6ff':'#e1ffff',x,y,z,size,size*(u>1?1.8:1),size,3);
       }
     }
-    if(r.work&&r.tool===1&&r.work.j.tool===1){
-      const j=r.work.j,at=contact(j);
-      if(j.kind==='bowl'){
-        const a=rimPhase(progress(j))*PI*2;
-        room.foam(t,at.x+j.side*.507*sin(a),at.y,at.z+j.side*.611*cos(a),.48);
-      }else room.foam(t,at.x,at.y,at.z,.82);
+    if(r.work?.j.kind==='urinal'){
+      const at=contact(r.work.j);
+      room.foam(t,at.x,at.y,at.z,.82);
     }
-    draw.render(view,true,r.wetTiles,t);
+    draw.render(view,true,washes.length?r.wetTiles.concat(washes):r.wetTiles,t);
   };
 }

@@ -26,7 +26,7 @@ export function guestVisibility(view,p,b){
 export function chase(){
   const rig={};
   function reset(){
-    Object.assign(rig,{yaw:.04,pitch:.45,targetYaw:.04,targetPitch:.45,lead:0,boost:0,door:0,doorX:0,doorZ:0});
+    Object.assign(rig,{yaw:.04,pitch:.45,targetYaw:.04,targetPitch:.45,lead:0,boost:0,door:0,doorX:0,doorZ:0,detail:0,fixture:null});
   }
   reset();
   function orbit(dx,dy){
@@ -52,11 +52,19 @@ export function chase(){
     }
     rig.targetPitch=clamp(.36+atan2(1.39-aim.y,dist),.31,.86);
   }
-  function update(dt,p,reduce,target){
+  function update(dt,p,reduce,target,work){
     const follow=1-Math.exp(-dt*19);
     rig.yaw=arc(rig.yaw+clamp(arc(rig.targetYaw-rig.yaw)*follow,-dt*6.4,dt*6.4));
     rig.targetYaw=arc(rig.targetYaw);
     rig.pitch+=(rig.targetPitch-rig.pitch)*follow;
+    // Follow Beaver's step through the doorway. Carry the last target
+    // through an early cancel so release never snaps the camera backwards.
+    const j=work?.j;
+    const close=!reduce&&!p.lane&&(j?.kind==='bowl'||j?.kind==='clog');
+    const amount=close?clamp((j.duration-work.time-.04)/.32,0,1):0;
+    if(close)rig.fixture=j;
+    rig.detail+=(amount-rig.detail)*(1-Math.exp(-dt*(amount>rig.detail?7:13)));
+    if(!close&&rig.detail<.001){rig.detail=0;rig.fixture=null}
     const speed=min(1,hypot(p.vx,p.vz)/6);
     rig.lead+=((reduce?0:speed)-rig.lead)*(1-Math.exp(-dt*7));
     rig.boost+=((!reduce&&speed>.9?1:0)-rig.boost)*(1-Math.exp(-dt*11));
@@ -89,8 +97,19 @@ export function chase(){
     const offset=max(0,min(shoulder,
       (plan.wall-.38-Math.sign(sz)*(p.x+sx*reach))/max(.001,Math.abs(sz)),
       (sx<0?plan.south+1.78-p.z-sz*reach:p.z-plan.north+sz*reach+1.78)/max(.001,Math.abs(sx))));
-    const view=camera(w,h,[(p.x+rig.doorX+sz*offset)*(1-intro),.849,p.z+rig.doorZ-sx*offset],pitch,yaw,radius,spanY*w/h,
-      -2*(shoulder-offset)*h/(spanY*w),-.36+portrait*.067+landscape*.098);
+    const aim=[(p.x+rig.doorX+sz*offset)*(1-intro),.849,p.z+rig.doorZ-sx*offset];
+    const shiftX=-2*(shoulder-offset)*h/(spanY*w),shiftY=-.36+portrait*.067+landscape*.098;
+    const j=rig.fixture,k=rig.detail;
+    if(j){
+      const mix=(a,b)=>a+(b-a)*k;
+      const closer=yaw+arc((j.side>0?0:PI)+.295-yaw)*k;
+      const angle=mix(pitch,.80);
+      const focus=[mix(aim[0],j.x-.18*j.side),mix(aim[1],1.025),mix(aim[2],j.z-1.904*j.side)];
+      const view=camera(w,h,focus,angle,closer,mix(radius,3.08),mix(spanY,3.20+portrait*1.14)*w/h,
+        mix(shiftX,-.06),mix(shiftY,-.035));
+      return {...view,pitch:angle,yaw:closer,player:p};
+    }
+    const view=camera(w,h,aim,pitch,yaw,radius,spanY*w/h,shiftX,shiftY);
     return {...view,pitch,yaw,player:p};
   }
   return {rig,reset,orbit,face,update,lens};
