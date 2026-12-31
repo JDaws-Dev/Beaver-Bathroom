@@ -78,10 +78,10 @@ export function route(from,to,{corners,boxes}=baseMap){
 }
 export function waypoint(j,p,boxes=solids){
   // Stand by the hinge so Beaver leaves the bowl and paper holder in clear view.
-  if(j.fixture==='stall')return {x:clamp(j.x-.57*j.side,-limits.x+.04,limits.x-.04),z:j.z+j.side*.76};
-  if(j.side)return {x:j.x,z:j.z+j.side*1.16};
+  if(j.fixture==='stall')return {x:clamp(j.x+.57*(p.lane??-1)*j.side,-limits.x+.04,limits.x-.04),z:j.z+j.side*.76};
+  if(j.side)return {x:j.x+(p.lane||0)*.56*j.side,z:j.z+j.side*1.16};
   if(j.kind==='cart')return {x:j.x-Math.sign(j.x)*.74,z:j.z};
-  if(j.kind==='urinal')return {x:j.x+1.34*j.normal,z:j.z};
+  if(j.kind==='urinal')return {x:j.x+1.34*j.normal,z:j.z+(p.lane||0)*.54*j.normal};
   if(j.bin)return waypoint(j.bin,p);
   if(j.kind==='bin')return {x:j.x+1.22*j.normal,z:j.z};
   const yaw=atan2(p.x-j.x,p.z-j.z);
@@ -117,7 +117,7 @@ export const shifts=[
   {name:'Closing shift',seconds:150,jobs:28},
 ];
 // Two equal starting lanes, one shared checklist before the doors open.
-export const sprint={name:'Porcelain Cup',seconds:90};
+export const sprint={name:'Porcelain Cup',seconds:90,bursts:[30,60]};
 export function createRush(random=Math.random,round=0,seat=null){
   const duel=seat!==null;
   const schedule=duel?sprint:shifts[round];
@@ -146,6 +146,7 @@ export function createRush(random=Math.random,round=0,seat=null){
   function floor(kind,x,z){add(kind,kind==='litter'?cup(x,z):{x,z},z<8?'North aisle':'South aisle',kind==='litter'?.165:.11,'floor')}
   if(duel){
     r.race=true;
+    r.player.lane=seat?1:-1;
     r.player.x=seat?.91:-.91;r.player.z=3.36;
     for(const side of [-1,1]){
       const bay=i=>side<0?i:11-i;
@@ -174,6 +175,35 @@ export function createRush(random=Math.random,round=0,seat=null){
     for(const i of [pick(1,2),pick(3,4)])add('urinal',urinals[i],'Urinal '+(i+1),1.1,'urinal');
   }
   r.goal=r.jobs.length;
+  // The room releases the same mirrored batches on both machines. Keep
+  // existing job objects alive so a rush never cancels work in progress.
+  function rushTo(batch){
+    if(!duel)return;
+    while(r.batch<batch&&r.batch<sprint.bursts.length){
+      const start=r.jobs.length;
+      r.batch++;
+      for(const side of [-1,1]){
+        const bay=i=>side<0?i:11-i;
+        if(r.batch===1){
+          floor('coffee',side*4.15,11.54);
+          sink(side<0?1:6,'soap');
+          sink(side<0?10:13,'mirror');
+          stall(bay(3),'bowl');
+        }else{
+          stall(bay(2),'clog');
+          stall(12+bay(5),'bowl');
+          sink(side<0?0:7,'basin');
+          floor('tracks',side*10.4,3.84);
+        }
+      }
+      for(const j of r.jobs.slice(start))r.raceTools[j.tool]++;
+      r.goal=serial;
+      aisles=guestMap();
+    }
+  }
+  if(duel){
+    r.batch=0;r.raceTools=tools.map((_,i)=>r.jobs.filter(j=>j.tool===i).length);
+  }
   // Only guests detour around the mop jobs. Beaver can still step into a spill.
   // Bound the rotated row of five prints, including the toes at either end.
   function guestMap(){
@@ -353,7 +383,7 @@ export function createRush(random=Math.random,round=0,seat=null){
   }
   // Vary which regulars arrive at Beaver's end of the room.
   const front=random()<.5?2:0;
-  if(!duel)buddies(-2.83,3.08,['sign','fish','song'][round],front);
+  if(!duel)buddies(-2.83,3.08,['sign','fish',corner>0?'shop':'trip'][round],front);
   if(!duel)buddies(5.05,12.28,corner>0?'map':'hat',2-front);
   let secondPair=false,visits=0;
   // Check the visible feet, not a future waypoint. Keep the guest's path and
@@ -546,7 +576,36 @@ export function createRush(random=Math.random,round=0,seat=null){
       if(j.tool===0)aisles=guestMap();
     }
     r.events.push({type:'clean',j});
-    if(j.kind==='coffee')scenes.finish(j);
+    if(!duel&&j.kind==='coffee')scenes.finish(j);
+  }
+  // Yield sideways instead of pushing the other player. The other seat's
+  // position can be a packet behind, so it must never stop forward travel.
+  function passRival(p,routed){
+    const q=r.rival.player,dx=q.x-p.x,dz=q.z-p.z,d=hypot(dx,dz);
+    if(d>1.48){r.touching=false;return}
+    if(r.work||r.rival.work?.j.fixture==='stall')return;
+    const speed=hypot(p.vx,p.vz);
+    const closing=((p.vx-q.vx)*dx+(p.vz-q.vz)*dz)/max(.01,d);
+    if(d<1.12&&!r.touching&&closing>4.9&&r.clock>=(r.bumpUntil||0)){
+      r.touching=true;r.bumpUntil=r.clock+.85;
+      const kick=(dx*cos(p.yaw)-dz*sin(p.yaw)>0?-1:1)*min(3.8,closing*.52);
+      p.swaySpeed=(p.swaySpeed||0)+kick;
+      q.swaySpeed=(q.swaySpeed||0)-kick*cos(p.yaw-q.yaw);
+      r.events.push({type:'bump'});
+    }
+    if(routed||speed<.1||closing<=0)return;
+    const ux=p.vx/speed,uz=p.vz/speed;
+    const along=dx*ux+dz*uz,across=dx*uz-dz*ux;
+    if(along<=0||Math.abs(across)>=1.06)return;
+    // Two head-on runners both keep right. A short detour on manual
+    // controls leaves the camera alone. Routes must still hit exact corners.
+    let side=across<-.025?1:-1;
+    // At a wall or counter, squeeze through on the open side.
+    if(Math.abs(across)<.15){
+      const x=p.x+uz*side*.56,z=p.z-ux*side*.56;
+      if(Math.abs(x)>limits.x||z<limits.near||z>limits.far||!walkable({x,z},r.walkMap.boxes))side=-side;
+    }
+    return side*min(.78,(1.06-Math.abs(across))*1.6,(1.48-d)*1.65);
   }
   function advance(dt,input={}){
     if(r.state!=='play')return;
@@ -562,7 +621,12 @@ export function createRush(random=Math.random,round=0,seat=null){
     const slick=r.jobs.some(j=>j.kind==='coffee'&&gap(j,p)<.74);
     const speed=input.run?6.7:4.48,accel=1-Math.exp(-dt*(slick?7.2:25));
     p.vx+=(dx*speed-p.vx)*accel;p.vz+=(dz*speed-p.vz)*accel;
-    const x=clamp(p.x+p.vx*dt,-limits.x,limits.x),z=clamp(p.z+p.vz*dt,limits.near,limits.far);
+    const slip=r.rival&&passRival(p,input.routed)||0;
+    // Rotate displacement only. Holding the stick keeps the same top speed
+    // and aim, without accumulating sideways velocity against a wall.
+    const forward=Math.sqrt(1-slip*slip);
+    const x=clamp(p.x+(forward*p.vx+slip*p.vz)*dt,-limits.x,limits.x);
+    const z=clamp(p.z+(forward*p.vz-slip*p.vx)*dt,limits.near,limits.far);
     if(walkable({x,z:p.z},r.walkMap.boxes))p.x=x;else p.vx=0;
     if(walkable({x:p.x,z},r.walkMap.boxes))p.z=z;else p.vz=0;
     if(Math.abs(p.x)===limits.x&&p.x*p.vx>0)p.vx=0;
@@ -571,6 +635,7 @@ export function createRush(random=Math.random,round=0,seat=null){
     p.swaySpeed=(p.swaySpeed||0)-.37*(ax*cos(p.yaw)-az*sin(p.yaw));
     p.leanSpeed=(p.leanSpeed||0)+.43*(ax*sin(p.yaw)+az*cos(p.yaw));
     spring(p,'sway',0,13,.6,dt);
+    if(r.rival)spring(r.rival.player,'sway',0,13,.6,dt);
     spring(p,'lean',0,15,.61,dt);
     p.step+=dt*hypot(p.vx,p.vz)*3.12;
     const j=r.work?.j;
@@ -620,5 +685,5 @@ export function createRush(random=Math.random,round=0,seat=null){
       if(j.kind==='urinal')r.flush[j.i]=r.clock+1.27;
     }
   }
-  return {r,advance,use,squirt,award,drop:()=>r.state==='play'&&r.held?.kind!=='drink'&&release(r)};
+  return {r,advance,use,squirt,award,rushTo,drop:()=>r.state==='play'&&r.held?.kind!=='drink'&&release(r)};
 }

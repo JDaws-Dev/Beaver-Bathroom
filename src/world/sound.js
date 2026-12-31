@@ -1,19 +1,33 @@
 // Original recordings are bundled with the game. No generation or service calls at play time.
 const effects='mop brush scrubring suction glug cupdown shake towelpull roll soap boot tread door tap flush litter bag tool room dispenser spritz skid catchstep'.split(' ');
+// Beaver's short reads get individual pitch arcs. Times are playback seconds.
+// Customer dialogue and its caption clock always run at the recorded speed.
+const beaverVoice={
+  hello:[[0,1.07],[.39,1.16],[.81,1.08],[1.17,1.14],[1.61,1.05]],
+  cup:[[0,1.15],[.4,1.07],[.93,1.12],[1.43,1.06],[1.94,1.16]],
+  supply:[[0,1.11],[.31,1.06],[.68,1.09],[.97,1.15],[1.29,1.04]],
+  careful:[[0,1.14],[.45,1.15],[.98,1.06],[1.53,1.12],[1.91,1.05]],
+  shine:[[0,1.07],[.44,1.14],[.82,1.08],[1.23,1.17],[1.78,1.09]],
+  again:[[0,1.05],[.36,1.13],[.67,1.07],[1.15,1.11],[1.51,1.17]],
+  finish:[[0,1.05],[.26,1.16],[.54,1.11],[.95,1.15],[1.24,1.06]]
+};
 const stories={
   sign:[['My wife bought a sign!',2.04],['What’s it say?',1.15],['Stop buying signs!',2.52]],
   fish:[['Caught a six-pounder!',2.04],['Bass?',1.07],['Fudge!',1.39]],
-  song:[['They’re playing our song!',2.10],['That’s the hand dryer.',1.87],['I know! We met here!',2.29]],
   shop:[["My wife's buying a porch swing.",2.08],['In the gift shop?',1.28],["We're in a rental car.",1.84]],
   trip:[["Y'all headed to the beach?",1.36],['Galveston. If we ever leave.',2.88],["My wife's still picking out fudge.",2.4]],
   map:[['You know a shortcut to Dallas?',2],["Sure. Who's driving?",1.76],['My father-in-law. Forget it.',3.52]],
   hat:[['She got us matching hats.',1.76],["Well, where's yours?",1.76],["I'm wearing it.",1.36]],
 };
-const lines=['duck','window','fern','shirt','pardon','yougo','afteryou','finally','mycoffee','thirdcup','empty','morning','paper','done','cart','mess','excuse','wet','hey','savedcoffee','imfine','meantto',
+const lines=['duck','window','fern','shirt','pardon','yougo','afteryou','finally','mycoffee','thirdcup','empty','paper','excuse','hey','savedcoffee','imfine','meantto',
   ...Object.keys(stories).flatMap(id=>['a','b','c'].map(letter=>id+letter))];
+// The browser and both release builds use the same list of active recordings.
+const clipFiles=new Map([...Object.keys(beaverVoice),...effects,...lines]
+  .map(name=>[name,(beaverVoice[name]?'beaver-':'')+name+'.mp3']));
+export const shiftAudioFiles=[...clipFiles.values()];
 const jobs={drink:'litter',return:'cupdown',towels:'dispenser',drip:'mop',tracks:'mop',coffee:'mop',bowl:'scrubring',basin:'brush',urinal:'brush',clog:'suction',roll:'roll',soap:'soap',litter:'litter',cart:'bag'};
 // Gains are per recording. The dry brush take measures 15 dB below suction.
-const level={skid:2.85,catchstep:.54,shake:.72,glug:.48,towelpull:.25,suction:.36,scrubring:2.02,cupdown:.74,room:.095,boot:.108,tread:.115,door:.178,tool:.23,brush:.31,flush:.29,soap:.33,tap:.14,bag:.22,dispenser:.19};
+const level={hello:1.02,cup:.94,supply:1.25,careful:.81,shine:1.38,again:.95,finish:.87,skid:2.85,catchstep:.54,shake:.72,glug:.48,towelpull:.25,suction:.36,scrubring:2.02,cupdown:.74,room:.095,boot:.108,tread:.115,door:.178,tool:.23,brush:.31,flush:.29,soap:.33,tap:.14,bag:.22,dispenser:.19};
 const read=(key,fallback)=>{try{return localStorage.getItem(key)??fallback}catch{return fallback}};
 const distance=(p,q)=>Math.hypot(q.x-p.x,q.z-p.z);
 export function shiftAudio(){
@@ -28,8 +42,8 @@ export function shiftAudio(){
     if(!Audio)return;
     ctx=new Audio();
     output=ctx.createGain();output.connect(ctx.destination);
-    for(const name of new Set(['morning','room',...effects,...lines])){
-      const pending=fetch('audio/shift/'+name+'.mp3')
+    for(const [name,file] of clipFiles){
+      const pending=fetch('audio/shift/'+file)
         .then(res=>{if(!res.ok)throw Error(name);return res.arrayBuffer()})
         .then(bytes=>ctx.decodeAudioData(bytes))
         .catch(()=>null);
@@ -62,14 +76,21 @@ export function shiftAudio(){
         stereo.pan.value=pan;gain.connect(stereo);stereo.connect(output);
       }else gain.connect(output);
       source.onended=()=>playing.delete(handle);
+      if(voice&&beaverVoice[name]){
+        const now=ctx.currentTime;
+        for(const [at,pitch] of beaverVoice[name]){
+          if(at===0)source.playbackRate.setValueAtTime(pitch,now);
+          else source.playbackRate.linearRampToValueAtTime(pitch,now+at);
+        }
+      }
       source.start();
     });
     return handle;
   }
   function say(name,pan=0){
     if(!ctx||!enabled||paused||!settings.voices||sounded.has(name))return;
-    if(chat&&name!=='done')return;
-    if(ctx.currentTime<voiceAt&&name!=='done')return;
+    if(chat&&name!=='shine')return;
+    if(ctx.currentTime<voiceAt&&name!=='shine')return;
     stop(currentVoice);
     currentVoice=play(name,{voice:true,pan});
     voiceAt=ctx.currentTime+5.8;
@@ -158,7 +179,8 @@ export function shiftAudio(){
     if(paused)return;
     const p=r.player;
     const pan=q=>Math.tanh(((q.x-p.x)*Math.cos(yaw)-(q.z-p.z)*Math.sin(yaw))*.34)*.82;
-    if(opening&&ctx.state==='running'){opening=false;say('morning')}
+    if(opening&&ctx.state==='running'){opening=false;say(r.matchRound===2?'again':'hello')}
+    if(r.race&&r.batch===2)say('finish');
     dialogue(r,pan);
     if(!enabled||ctx.state!=='running')return;
     // Reuse the room's recorded ventilation. Mix just the closest audible
@@ -206,8 +228,8 @@ export function shiftAudio(){
         const rate=j.kind==='bowl'?1.36:j.kind==='clog'?1.16:.972+Math.random()*.056;
         const handle=play(jobs[j.kind],{rate});
         lastWorked={work:r.work,handle:j.kind==='return'?null:handle};
-        if(j.kind==='coffee')say('mess');
-        if(j.kind==='cart')say('cart');
+        if(j.kind==='coffee')say('cup');
+        if(j.kind==='cart')say('supply');
       }
     }
     for(const q of r.people){
@@ -239,12 +261,12 @@ export function shiftAudio(){
     if(j.kind==='litter')play('bag');
     if(j.kind==='clog'||j.kind==='urinal')play('flush');
     if(j.kind==='soap')play('dispenser');
-    if(j.kind==='tracks')say('wet');
+    if(j.kind==='tracks')say('careful');
   }
   function finish(won){
     for(const h of playing)stop(h);
     lastWorked=null;
-    if(won)say('done');
+    if(won)say('shine');
     else {enabled=false;opening=false}
   }
   function dispose(){reset();ctx?.close().catch(()=>{})}
@@ -253,5 +275,6 @@ export function shiftAudio(){
     stop(currentVoice);voiceAt=0;say('hey');
   }
   return {start,pause,reset,frame,complete,finish,dispose,toggle,settings,splash,
+    bump:()=>play('skid',{rate:1.43,volume:.42}),
     spray:()=>play('spritz',{rate:.89+Math.random()*.18}),equip:()=>play('tool',{rate:.9+Math.random()*.2})};
 }

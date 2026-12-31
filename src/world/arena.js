@@ -360,6 +360,26 @@ export function fixtures(draw,room){
   return {hall,stall,basin,urinal,caution,handDryer,cart,rimPhase,scrubPhase,shadow,orb,box,soft,pipe};
 }
 
+// Resolve the last few inches after interpolation and the animated step
+// through a doorway. Never feed a delayed rival pose back into job validation.
+export function spaceBeavers(a,b,p,q){
+  const dx=a.x-b.x,dz=a.z-b.z,d=hypot(dx,dz),width=1.07;
+  if(d>=width)return;
+  const vx=p.vx-q.vx,vz=p.vz-q.vz,speed=hypot(vx,vz);
+  let nx=dx, nz=dz;
+  if(speed>.4){
+    // Slide around one another when the two paths cross head-on.
+    nx=-vz/speed;nz=vx/speed;
+    if(nx*dx+nz*dz<-.025){nx=-nx;nz=-nz}
+  }else if(d<.01){nx=p.lane;nz=0}
+  const len=hypot(nx,nz);
+  nx/=len;nz/=len;
+  const side=nx*dx+nz*dz;
+  const push=(Math.sqrt(width*width-d*d+side*side)-side)*.5;
+  a.x+=nx*push;a.z+=nz*push;
+  b.x-=nx*push;b.z-=nz*push;
+}
+
 export function arena(draw,room,actors){
   const {add,group,label,worldPoint,localPoint}=draw;
   const {hall,stall,basin,urinal,caution,handDryer,cart,rimPhase,scrubPhase,shadow,orb,box,soft,pipe}=fixtures(draw,room);
@@ -463,9 +483,14 @@ export function arena(draw,room,actors){
     const pace=max(min(1,speed/3.7),sin(PI*stride)),step=p.step+enter*(roll?6.28:12.56);
     let {x,z,yaw}=p;
     if(stall){
-      x+=(j.x+(roll?.19:j.kind==='clog'?-.48:-.31)*j.side-x)*enter;
-      z+=(j.z-(roll?.48:j.kind==='clog'?1.29:1.28)*j.side-z)*enter;
-      const turn=(j.side>0?PI:0)-(roll?.62:0)-yaw;
+      const lane=p.lane,offset=roll?.19:j.kind==='clog'?-.48:-.31;
+      // Two fixed sides in a race, even when a late packet reveals the
+      // second worker halfway through a stroke. Stagger paper refills.
+      const across=lane?(roll?.05+lane*.36:.07+lane*.54):offset;
+      const depth=roll?(lane?.47+lane*.41:.48):lane?1.13:j.kind==='clog'?1.29:1.28;
+      x+=(j.x+across*j.side-x)*enter;
+      z+=(j.z-depth*j.side-z)*enter;
+      const turn=(j.side>0?PI:0)+(roll?-.62:lane?lane*.41:0)-yaw;
       yaw+=Math.atan2(sin(turn),cos(turn))*enter;
     }
     const stroke=sin(t*(r.tool===1?18:10))*bend,draw=sin(r.drawTime/.24*PI);
@@ -477,11 +502,14 @@ export function arena(draw,room,actors){
     if(r.tool===5)hand=[-.56,.87+.16*bend,.64-(r.shot?.age<.13?.083:0)];
     if(r.held){hand[1]=1.015;hand[2]=.51}
     hand[0]+=p.sway*.4;hand[1]+=.048*cos(step)*pace-.23*draw;hand[2]+=.056*pace*sin(step)-.21*draw;
-    return {x,z,yaw,step,pace,hand,bend,draw,tail:p.tail,keys:p.keys,
+    const side=p.lane===1&&(r.tool===1||r.tool===2)?1:-1;
+    if(side===1)hand[0]*=-1;
+    if(stall&&!roll&&p.lane)hand[0]*=1-.38*bend;
+    return {x,z,yaw,step,pace,hand,side,bend,draw,tail:p.tail,keys:p.keys,
       forward:stall?1:(p.vx*sin(p.yaw)+p.vz*cos(p.yaw))/(speed||1),
       strafe:(p.vx*cos(p.yaw)-p.vz*sin(p.yaw))/(speed||1)};
   }
-  function implement(r,pose){
+  function implement(r,pose,contested){
     const p=r.player,j=r.work?.j,t=r.work?.time||0,n=j?.kind==='cart'?3:r.tool;
     const a=sin(t*(n===1?18:10));
     const {hand,bend,pace,step,draw}=pose;
@@ -500,17 +528,20 @@ export function arena(draw,room,actors){
       return {axis:[0,1,-.16-.29*bend],trigger};
     }
     let x=n===0?.67:n===2?-.74:-.81+p.tail*.26+p.sway;
+    if(pose.side===1)x*=-1;
     let y=n===0?.077:n===2?.18:.34,z=(n===0?1.35:n===2?.77:1.19)-p.lean*.6;
     y+=pace*(.18+.08*cos(step))+.2*draw;z-=draw*.38;
     if(j&&n!==3&&n!==4){
       const target=contact(j);
+      if(contested&&j.kind==='clog')target.x+=.225*p.lane*j.side;
       const [tx,ty,tz]=localPoint({...target,y:n===0?.056:target.y??.02});
       x+=(tx+(n===0?.63*a:n===1?.26*a:0)-x)*bend;
       y+=(ty+(n===0?0:n===1?.138:-.176+.061*a)-y)*bend;
       z+=(tz+(n===0?.25*cos(t*5):0)-z)*bend;
     }
     if(j?.kind==='bowl'){
-      const angle=rimPhase(t/j.duration)*2*PI;
+      const u=rimPhase(t/j.duration);
+      const angle=contested?p.lane*(.42+u*(PI-.84)):u*2*PI;
       const [tx,ty,tz]=localPoint({
         x:j.x+j.side*(-.19+.507*sin(angle)),y:1.175+.018*cos(t*37),
         z:j.z+j.side*(.611*cos(angle)-plan.bowl)
@@ -605,7 +636,7 @@ export function arena(draw,room,actors){
   return (r,gear,view)=>{
     const p=r.player,t=r.clock,{yaw}=view;
     const behind=(x,z)=> (x-p.x)*sin(yaw)+(z-p.z)*cos(yaw);
-    const progress=j=>j&&r.work?.j===j?r.work.time/j.duration:0;
+    const progress=j=>j?max(r.work?.j===j?r.work.time:0,r.rival?.work?.j===j?r.rival.work.time:0)/j.duration:0;
     view.mirror=abs(view.eye[2]-8)>.18&&cos(yaw)*Math.sign(view.eye[2]-8)>-.53;
     hall(r.done*18/r.goal);
     for(const s of stalls){
@@ -685,20 +716,22 @@ export function arena(draw,room,actors){
         });
       });
     }
+    const pose=stance(r);
+    const contested=r.work&&r.rival?.work?.j===r.work.j;
     if(r.rival){
-      const rival=r.rival,q=rival.player,pose=stance(rival);
-      const fade=guestVisibility(view,p,q);
+      const rival=r.rival,q=rival.player,other=stance(rival);
+      spaceBeavers(pose,other,p,q);
+      const fade=guestVisibility(view,pose,other);
       draw.character(fade,()=>{
-        shadow(pose.x,pose.z,.94,.492);
-        group(pose.x,.032,pose.z,q.lean,pose.yaw,-q.sway,.79,()=>
-          actors.beaver(t,rival.gear,'work',hypot(q.vx,q.vz)>.28,grip=>implement(rival,grip),pose));
+        shadow(other.x,other.z,.94,.492);
+        group(other.x,.032,other.z,q.lean,other.yaw,-q.sway,.79,()=>
+          actors.beaver(t,rival.gear,'work',hypot(q.vx,q.vz)>.28,grip=>implement(rival,grip,contested),other));
       });
     }
-    const pose=stance(r);
     shadow(pose.x,pose.z,.94,.492);
     nozzle=null;
     draw.character(null,()=>group(pose.x,.032,pose.z,p.lean,pose.yaw,-p.sway,.79,()=>
-      actors.beaver(t,gear,'work',hypot(p.vx,p.vz)>.28,grip=>implement(r,grip),pose)));
+      actors.beaver(t,gear,'work',hypot(p.vx,p.vz)>.28,grip=>implement(r,grip,contested),pose)));
     if(r.shot){
       const {to,age}=r.shot,from=nozzle||r.shot.from;
       for(let i=0;i<54;i++){

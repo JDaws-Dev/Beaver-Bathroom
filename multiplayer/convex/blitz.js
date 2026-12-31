@@ -39,7 +39,12 @@ export const race=mutationGeneric({
     if(error)return {error};
     const waiting=!!(action==='create'?quick:row.waiting)&&!room.start&&!room.end;
     const fields={code,waiting,expires:room.expires,state:JSON.stringify(room)};
-    if(row&&action!=='create')await ctx.db.replace(row._id,fields);
+    if(row&&action!=='create'){
+      await ctx.db.replace(row._id,fields);
+      // A series of rematches can outlive the original cleanup timer.
+      if(room.expires>row.expires&&room.round>1)
+        await ctx.scheduler.runAfter(room.expires-now+1000,makeFunctionReference('blitz:expire'),{id:row._id});
+    }
     else{
       if(row)await ctx.db.delete(row._id);
       const id=await ctx.db.insert('rooms',fields);

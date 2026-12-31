@@ -26,7 +26,7 @@ export function guestVisibility(view,p,b){
 export function chase(){
   const rig={};
   function reset(){
-    Object.assign(rig,{yaw:.04,pitch:.45,targetYaw:.04,targetPitch:.45,lead:0,boost:0});
+    Object.assign(rig,{yaw:.04,pitch:.45,targetYaw:.04,targetPitch:.45,lead:0,boost:0,door:0,doorX:0,doorZ:0});
   }
   reset();
   function orbit(dx,dy){
@@ -47,12 +47,12 @@ export function chase(){
     }
     if(q.fixture==='stall'){
       const direct=q.side>0?0:PI;
-      const weight=clamp((4.2-dist)/2,0,1);
-      rig.targetYaw+=arc(direct+.225-rig.targetYaw)*weight;
+      const weight=p.lane?clamp((3.5-gap(p,q))/1.5,0,1):clamp((4.2-dist)/2,0,1);
+      rig.targetYaw+=arc(direct+(p.lane?0:.225)-rig.targetYaw)*weight;
     }
     rig.targetPitch=clamp(.36+atan2(1.39-aim.y,dist),.31,.86);
   }
-  function update(dt,p,reduce){
+  function update(dt,p,reduce,target){
     const follow=1-Math.exp(-dt*19);
     rig.yaw=arc(rig.yaw+clamp(arc(rig.targetYaw-rig.yaw)*follow,-dt*6.4,dt*6.4));
     rig.targetYaw=arc(rig.targetYaw);
@@ -60,30 +60,36 @@ export function chase(){
     const speed=min(1,hypot(p.vx,p.vz)/6);
     rig.lead+=((reduce?0:speed)-rig.lead)*(1-Math.exp(-dt*7));
     rig.boost+=((!reduce&&speed>.9?1:0)-rig.boost)*(1-Math.exp(-dt*11));
+    // Look straight through a shared doorway from either side of the race.
+    // Ease back to the player's shoulder when the work ends or is cancelled.
+    const door=p.lane&&target?.fixture==='stall'?clamp((3.5-gap(p,target))/1.5,0,1):0;
+    rig.door+=(door-rig.door)*follow;
+    rig.doorX+=((door?(target.x-p.x)*door:0)-rig.doorX)*follow;
+    rig.doorZ+=((door?(target.z+.76*target.side-p.z)*door:0)-rig.doorZ)*follow;
   }
   function lens(p,w,h,intro=0){
     const {yaw,lead,boost}=rig;
     const portrait=clamp((1.45-w/h)/.8,0,1);
     const landscape=clamp((540-h)/160,0,1)*(w>h?1:0);
-    const spanY=5.49+portrait*1.41+lead*.13+boost*.17;
-    const distance=4.86+portrait*.24+lead*.09;
+    const spanY=5.49+portrait*1.41+lead*.13+boost*.17-.94*rig.door;
+    const distance=4.86+portrait*.24+lead*.09-1.05*rig.door;
     const sx=sin(yaw),sz=cos(yaw);
     // Lift the boom as it meets a wall, keeping Beaver the same size in the frame.
     const xRoom=(plan.wall-.41-Math.sign(sx)*p.x)/max(.0001,Math.abs(sx));
     const zRoom=(sz<0?p.z-plan.north+1.78:plan.south+1.78-p.z)/max(.0001,Math.abs(sz));
     const clearance=min(xRoom,zRoom);
-    const boom=distance*cos(clamp(rig.pitch,.244,1.04));
+    const boom=distance*cos(clamp(rig.pitch+.41*rig.door,.244,1.04));
     const reach=min(boom,clearance)-max(0,.64-Math.abs(boom-clearance))**2/2.56;
     // Shorten the vertical part of the boom instead of passing through a ceiling light.
     const height=min(3.48,Math.sqrt(max(0,distance*distance-reach*reach)));
     const pitch=atan2(height,reach);
     const radius=hypot(reach,height);
     // Leave a lane over the right shoulder for nearby tools, even against a wall.
-    const shoulder=rig.shoulder=min(1.57,spanY*w/h*.227);
+    const shoulder=rig.shoulder=min(1.57,spanY*w/h*.227)*(1-rig.door);
     const offset=max(0,min(shoulder,
       (plan.wall-.38-Math.sign(sz)*(p.x+sx*reach))/max(.001,Math.abs(sz)),
       (sx<0?plan.south+1.78-p.z-sz*reach:p.z-plan.north+sz*reach+1.78)/max(.001,Math.abs(sx))));
-    const view=camera(w,h,[(p.x+sz*offset)*(1-intro),.849,p.z-sx*offset],pitch,yaw,radius,spanY*w/h,
+    const view=camera(w,h,[(p.x+rig.doorX+sz*offset)*(1-intro),.849,p.z+rig.doorZ-sx*offset],pitch,yaw,radius,spanY*w/h,
       -2*(shoulder-offset)*h/(spanY*w),-.36+portrait*.067+landscape*.098);
     return {...view,pitch,yaw,player:p};
   }

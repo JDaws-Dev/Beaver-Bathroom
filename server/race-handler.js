@@ -43,7 +43,7 @@ export function raceHandler(transact,quickEnabled=false){
       const quick=quickEnabled&&action==='quick';
       const code=action==='create'||quick?randomBytes(3).toString('hex').slice(0,5).toUpperCase():data.code;
       if(typeof key!=='string'||!/^[a-f0-9]{32}$/.test(key)||typeof code!=='string'||!/^[A-F0-9]{5}$/.test(code)||
-        (!quick&&!['create','join','sync','leave'].includes(action)))return reply(400,{error:'Check the five-character code.'});
+        (!quick&&!['create','join','sync','leave','rematch'].includes(action)))return reply(400,{error:'Check the five-character code.'});
       const result=await transact({action,key,code,pose:pose||null});
       reply(result.error?409:200,result);
     }catch{return reply(503,{error:'Room server unavailable'})}

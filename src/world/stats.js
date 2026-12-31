@@ -8,7 +8,7 @@ export function playStats(storage,send=body=>fetch('/api/play',{
   let enabled=!restricted,active;
   try{if(storage?.getItem(pref)==='1')enabled=false}catch{}
   function start(r,touch){
-    active=enabled?{r,touch,first:null,wrong:Array(6).fill(0),initial:counts(r)}:null;
+    active=enabled?{r,touch,first:null,wrong:Array(6).fill(0),initial:r.raceTools||counts(r)}:null;
   }
   function counts(r){
     const n=Array(6).fill(0);

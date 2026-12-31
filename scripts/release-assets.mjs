@@ -1,11 +1,12 @@
-import {readFileSync,readdirSync} from 'node:fs';
+import {readFileSync} from 'node:fs';
+import {shiftAudioFiles} from '../src/world/sound.js';
 const dir=new URL('../public/',import.meta.url);
 
 // Explicit public files for both Vite and the dependency-free build. Old
 // artwork, admin tools and development captures must stay out of the game.
 export function releaseAssets(){
   const icons=[16,32,180,192,512].map(n=>'images/blitz-icon-'+n+'.png');
-  const audio=readdirSync(new URL('audio/shift/',dir)).filter(f=>/^[a-z-]+\.mp3$/.test(f)).map(f=>'audio/shift/'+f);
+  const audio=shiftAudioFiles.map(f=>'audio/shift/'+f);
   const files=new Map(['blitz.webmanifest','images/blitz-share.png',...icons,...audio]
     .map(name=>[name,readFileSync(new URL(name,dir))]));
   // ICO directory followed by two lossless PNG payloads for older clients.

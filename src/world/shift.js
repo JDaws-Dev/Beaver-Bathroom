@@ -77,7 +77,7 @@ export function shift(container,draw,room,actors,reduce,host){
     audio.reset();rack.reset();game=link?createRush(()=>.5,0,link.view.seat):createRush(Math.random,level);follow.reset();
     host.stats?.start(game.r,matchMedia('(pointer:coarse)').matches);
     if(link){
-      game.r.ready=false;game.r.intro=1;
+      game.r.ready=false;game.r.intro=1;game.r.matchRound=link.view.round;
       follow.rig.yaw=follow.rig.targetYaw=0;
     }
     reset();started=!!link;paused=false;age=0;notice=0;
@@ -86,9 +86,9 @@ export function shift(container,draw,room,actors,reduce,host){
     container.classList.add('rush-on');
     document.activeElement?.blur();
     requestLook(e);
-    if(e?.isTrusted)audio.start();
+    if(e?.isTrusted||link)audio.start();
   }
-  on(window,'pagehide',e=>{if(!e.persisted)host.stats?.end('quit')});
+  on(window,'pagehide',e=>{if(!e.persisted){host.stats?.end('quit');link?.stop()}});
   function leave(){
     host.stats?.end('quit');
     link?.stop();link=null;audio.reset();reset();game=null;view=null;
@@ -360,7 +360,7 @@ export function shift(container,draw,room,actors,reduce,host){
       }
       if(goal){
         const dx=dest.x-p.x,dz=dest.z-p.z;
-        return {x:dx/max(.48,d),z:dz/max(.48,d),facing:atan2(dx,dz),run:d>3};
+        return {x:dx/max(.48,d),z:dz/max(.48,d),facing:atan2(dx,dz),run:d>3,routed:true};
       }
     }
     let x=0,z=0;
@@ -432,23 +432,51 @@ export function shift(container,draw,room,actors,reduce,host){
     notice-=dt;
     if(notice<=0)write($('notice'),'');
   }
+  function updateRematch(){
+    const button=modal.querySelector('[data-rematch]');
+    if(!button)return;
+    const status=link.view.replay;
+    const waiting=link.want||status?.mine;
+    const label=!status?'Rematch unavailable':waiting?'Waiting for rival…':
+      status.theirs?'Accept rematch':'Rematch';
+    const text=label+(status?' · '+status.seconds+'s':'');
+    if(button.firstChild.textContent!==text)button.firstChild.textContent=text;
+    button.disabled=!status||!!waiting;
+  }
   function frame(dt,gear,w,h){
     if(!game)return;
+    if(link&&game.r.state==='result'){
+      if(!link.view.end&&link.view.round>game.r.matchRound)launch();
+      else updateRematch();
+    }
     const r=game.r,p=r.player;
     if(link&&r.state==='play'){
       const v=link.view;
+      const batch=r.batch,priorTotal=r.goal;
       syncRace(game,link,dt);
+      if(batch!==r.batch&&!v.end){
+        announce((r.batch===1?'Coffee rush':'Last rush')+' · '+(r.goal-priorTotal)+' new jobs',2);
+      }
       if(paused)link.pose.job=0;
       if(goal?.id>0&&!r.jobs.includes(goal)){cancelRoute();announce('Rival got there first')}
       if(v.end){
         host.stats?.clean();
         host.stats?.end(v.end==='done'?(r.done===r.opponent?'tie':r.done>r.opponent?'win':'loss'):v.end);
 
-        r.state='result';paused=false;audio.finish(false);link.stop(false);
+        r.state='result';paused=false;audio.finish(false);
+        const options=[[link.quick?'Quick match again':'Back to 1v1',()=>{
+          const quick=link.quick;leave();host.again(quick);
+        }]];
+        if(v.replay)options.unshift(['Rematch',()=>{link.rematch();updateRematch()}]);
+        else link.stop(false);
         const result=r.done===r.opponent?'It’s a tie!':r.done>r.opponent?'You win!':'Rival wins!';
         panel('Porcelain Cup',v.end==='done'?result:v.end==='left'?'Player left':'Connection lost',
           'Jobs cleaned · You '+r.done+' · Rival '+r.opponent,
-          [[link.quick?'Quick match again':'Back to 1v1',()=>{const quick=link.quick;leave();host.again(quick)}]]);
+          options);
+        if(v.replay){
+          modal.querySelector('button').dataset.rematch='';
+          updateRematch();
+        }
       }else if(!r.ready)announce((v.seat?'You’re teal':'You’re red')+' · '+Math.ceil(-v.elapsed),.16);
     }
     if(active()){
@@ -464,7 +492,7 @@ export function shift(container,draw,room,actors,reduce,host){
       else if(goal)follow.face(p,path.length>1?{...path[0],y:1}:goal);
       const edge=freeLook&&!goal&&hover&&hover.y>90&&hover.y<h-105?(hover.x<23?-1:hover.x>w-23?1:0):0;
       if(!rack.open)follow.orbit(edge*1.95*dt,0);
-      follow.update(dt,p,reduce.matches);
+      follow.update(dt,p,reduce.matches,r.work?.j||goal);
       if(!started)p.yaw=follow.rig.yaw+PI;
     }
     if(link&&r.intro&&(r.moving||goal||r.work||keys.size||drag.size||Math.abs(follow.rig.targetYaw)>.02)){
@@ -484,6 +512,7 @@ export function shift(container,draw,room,actors,reduce,host){
       }else if(e.type==='bonus'){
         bonus+=e.points;reason=e.text;
       }
+      else if(e.type==='bump')audio.bump();
       else if(e.type==='spray')audio.spray();
       else if(e.type==='splash')announce('Guest sprayed · −50',1.65);
       else if(e.type==='picked')notice=0;
