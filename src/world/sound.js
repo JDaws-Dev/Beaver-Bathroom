@@ -1,12 +1,15 @@
 // Original recordings are bundled with the game. No generation or service calls at play time.
 const effects='mop brush scrubring suction glug cupdown shake towelpull roll soap boot tread door tap flush litter bag tool room dispenser spritz skid catchstep'.split(' ');
 const stories={
+  sign:[['My wife bought a sign!',2.04],['What’s it say?',1.15],['Stop buying signs!',2.52]],
+  fish:[['Caught a six-pounder!',2.04],['Bass?',1.07],['Fudge!',1.39]],
+  song:[['They’re playing our song!',2.10],['That’s the hand dryer.',1.87],['I know! We met here!',2.29]],
   shop:[["My wife's buying a porch swing.",2.08],['In the gift shop?',1.28],["We're in a rental car.",1.84]],
   trip:[["Y'all headed to the beach?",1.36],['Galveston. If we ever leave.',2.88],["My wife's still picking out fudge.",2.4]],
   map:[['You know a shortcut to Dallas?',2],["Sure. Who's driving?",1.76],['My father-in-law. Forget it.',3.52]],
   hat:[['She got us matching hats.',1.76],["Well, where's yours?",1.76],["I'm wearing it.",1.36]],
 };
-const lines=['pardon','yougo','afteryou','finally','mycoffee','thirdcup','empty','morning','paper','done','cart','mess','excuse','wet','hey','savedcoffee','imfine','meantto',
+const lines=['duck','window','fern','shirt','pardon','yougo','afteryou','finally','mycoffee','thirdcup','empty','morning','paper','done','cart','mess','excuse','wet','hey','savedcoffee','imfine','meantto',
   ...Object.keys(stories).flatMap(id=>['a','b','c'].map(letter=>id+letter))];
 const jobs={drink:'litter',return:'cupdown',towels:'dispenser',drip:'mop',tracks:'mop',coffee:'mop',bowl:'scrubring',basin:'brush',urinal:'brush',clog:'suction',roll:'roll',soap:'soap',litter:'litter',cart:'bag'};
 // Gains are per recording. The dry brush take measures 15 dB below suction.
@@ -146,7 +149,7 @@ export function shiftAudio(){
     const i=chat.index++,q=chat.pair.find(q=>q.speaker===i%2);
     const [caption,duration]=stories[chat.id][i];
     Object.assign(chat,{speaker:q,start:now,duration});
-    q.speaking=true;q.line=i;q.beat=0;r.caption=caption;
+    q.speaking=true;q.line=i;q.beat=0;r.caption=q.regular?q.regular.name+' · '+caption:caption;
     stop(currentVoice);
     currentVoice=play(chat.id+'abc'[i],{voice:true,pan:pan(q),volume:Math.max(.43,1-distance(r.player,q)*.054)});
     chat.next=now+duration+.19;voiceAt=chat.next+.27;

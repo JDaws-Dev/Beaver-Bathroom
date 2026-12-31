@@ -103,8 +103,8 @@ export function release(r){
 export function litter(r,bodies,dt,complete){
   const p=r.player;
   const loose=[];
-  for(const j of r.jobs){
-    if(j.kind!=='litter')continue;
+  for(const j of r.duck?[...r.jobs,r.duck]:r.jobs){
+    if(j.kind!=='litter'&&j!==r.duck)continue;
     const grabbing=r.work?.j===j;
     if(j===r.held||grabbing){
       if(grabbing&&r.work.time<.39){
@@ -167,6 +167,7 @@ export function litter(r,bodies,dt,complete){
       for(const other of loose)separate(other,j,.365,.5);
       loose.push(j);
     }
+    if(j===r.duck&&r.clock-j.start<1&&j.z<plan.north+.32)continue;
     for(const [k,low,high] of [['x',-plan.edge-.03,plan.edge+.03],['z',plan.north+.32,plan.south-.32]]){
       if(j[k]<low||j[k]>high){
         j[k]=max(low,min(high,j[k]));j['v'+k]*=-.51;

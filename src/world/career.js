@@ -1,96 +1,113 @@
+import {regulars} from './regulars.js';
 import {shifts} from './rush.js';
-// Ticket costs are in-game coins. A negative value is a shift reward.
+// Complete looks can be worn in one tap. Pieces share the same unlock
+// requirement in the mix-and-match tabs, so a locked look stays meaningful.
+export const looks=[
+  {id:'classic',name:'Classic',hat:'hat-cap',shirt:'shirt-polo'},
+  {id:'cowboy',name:'Cowboy',hat:'hat-cowboy',shirt:'shirt-flannel',shift:0},
+  {id:'allstar',name:'All-Star #82',hat:'hat-helmet',shirt:'shirt-jersey',shift:1},
+  {id:'royal',name:'Royal Flush',hat:'hat-crown',shirt:'shirt-tuxedo',shift:2},
+  {id:'space',name:'Astronaut',special:'special-astronaut',stars:9}
+];
 export const catalog=[
-  ["hat-none","No Hat",0],
-  ["hat-cap","Classic Cap",0],
-  ["hat-visor","Sun Visor",75],
-  ["hat-hardhat","Hard Hat",100],
-  ["hat-beanie","Beanie",150],
-  ["hat-cowboy","Cowboy Hat",-1],
-  ["hat-sombrero","Sombrero",350],
-  ["hat-chef","Chef's Toque",-1],
-  ["hat-party","Party Hat",-2],
-  ["hat-viking","Viking Helmet",-2],
-  ["hat-crown","Golden Crown",-3],
-  ["hat-tophat","Top Hat",-3],
-  ["shirt-polo","Red Polo",0],
-  ["shirt-none","No Shirt",0],
-  ["shirt-artios","Cool Tee",0],
-  ["shirt-overalls","Overalls",75],
-  ["shirt-hawaiian","Hawaiian",150],
-  ["shirt-lab-coat","Lab Coat",200],
-  ["shirt-camo","Camo Vest",350],
-  ["shirt-flannel","Flannel",-1],
-  ["shirt-raincoat","Raincoat",300],
-  ["shirt-jersey","Jersey #82",-2],
-  ["shirt-hoodie","Hoodie",300],
-  ["shirt-tuxedo","Tuxedo",-3],
-  ["shirt-tank","Tank Top",100],
-  ["shirt-denim","Denim Jacket",200],
-  ["shirt-letterman","Letterman",400],
-  ["shirt-poncho","Poncho",500],
-  ["hat-bucket","Bucket Hat",100],
-  ["hat-headband","Headband",150],
-  ["hat-fedora","Fedora",300],
-  ["hat-pirate","Pirate Hat",500],
-  ["special-superhero","Superhero",250],
-  ["special-disco","Disco Beaver",600],
-  ["special-santa","Santa Beaver",-2],
-  ["special-uncle-sam","Uncle Sam",-2],
-  ["special-zombie","Zombie Beaver",1000],
-  ["special-astronaut","Astronaut",-3],
-  ["special-ninja","Ninja Beaver",400],
-  ["special-pirate","Pirate Beaver",700],
-  ["special-cowboy-full","Full Cowboy",800],
-  ["special-robot","Robo-Beaver",1200],
-  ["special-luchador","Luchador",500],
-  ["special-rockstar","Rockstar",600],
-  ["special-wizard","Wizard Beaver",700],
-  ["special-candyman","Candy Man",800],
-  ["special-madscientist","Mad Scientist",900],
-  ["special-ghostbuster","Night Patrol",550],
-  ["special-gladiator","Gladiator",750],
-  ["special-detective","Film Noir",600],
-  ["special-explorer","Jungle Explorer",850],
-  ["special-karate","Karate Beaver",700],
-  ["special-spacecowboy","Space Cowboy",900],
-  ["special-viking-warrior","Viking Warrior",800],
-  ["special-spy","Secret Agent",750],
-  ["hat-bandana","Bandana",200],
-  ["hat-beret","Beret",200],
-  ["hat-wizard-hat","Wizard Hat",350],
-  ["hat-helmet","Football Helmet",400],
-  ["hat-safari","Safari Hat",300],
-  ["hat-astronaut-helm","Space Helmet",600],
-  ["shirt-leather","Leather Jacket",250],
-  ["shirt-trenchcoat","Trenchcoat",350],
-  ["shirt-toga","Toga",200],
-  ["shirt-armor","Knight Armor",500],
-  ["shirt-safari-vest","Safari Vest",250],
-  ["shirt-bomber","Bomber Jacket",400],
-].map(([id,name,price])=>({id,name,price,slot:id.split("-")[0]}));
+  ["hat-none","No Hat"],
+  ["hat-cap","Classic Cap"],
+  ["hat-visor","Sun Visor"],
+  ["hat-hardhat","Hard Hat"],
+  ["hat-beanie","Beanie"],
+  ["hat-cowboy","Cowboy Hat"],
+  ["hat-sombrero","Sombrero"],
+  ["hat-chef","Chef's Toque"],
+  ["hat-party","Party Hat"],
+  ["hat-viking","Viking Helmet"],
+  ["hat-crown","Golden Crown"],
+  ["hat-tophat","Top Hat"],
+  ["shirt-polo","Red Polo"],
+  ["shirt-none","No Shirt"],
+  ["shirt-artios","Cool Tee"],
+  ["shirt-overalls","Overalls"],
+  ["shirt-hawaiian","Hawaiian"],
+  ["shirt-lab-coat","Lab Coat"],
+  ["shirt-camo","Camo Vest"],
+  ["shirt-flannel","Flannel"],
+  ["shirt-raincoat","Raincoat"],
+  ["shirt-jersey","Jersey #82"],
+  ["shirt-hoodie","Hoodie"],
+  ["shirt-tuxedo","Tuxedo"],
+  ["shirt-tank","Tank Top"],
+  ["shirt-denim","Denim Jacket"],
+  ["shirt-letterman","Letterman"],
+  ["shirt-poncho","Poncho"],
+  ["hat-bucket","Bucket Hat"],
+  ["hat-headband","Headband"],
+  ["hat-fedora","Fedora"],
+  ["hat-pirate","Pirate Hat"],
+  ["special-superhero","Superhero"],
+  ["special-disco","Disco Beaver"],
+  ["special-santa","Santa Beaver"],
+  ["special-uncle-sam","Uncle Sam"],
+  ["special-zombie","Zombie Beaver"],
+  ["special-astronaut","Astronaut"],
+  ["special-ninja","Ninja Beaver"],
+  ["special-pirate","Pirate Beaver"],
+  ["special-cowboy-full","Full Cowboy"],
+  ["special-robot","Robo-Beaver"],
+  ["special-luchador","Luchador"],
+  ["special-rockstar","Rockstar"],
+  ["special-wizard","Wizard Beaver"],
+  ["special-candyman","Candy Man"],
+  ["special-madscientist","Mad Scientist"],
+  ["special-ghostbuster","Night Patrol"],
+  ["special-gladiator","Gladiator"],
+  ["special-detective","Film Noir"],
+  ["special-explorer","Jungle Explorer"],
+  ["special-karate","Karate Beaver"],
+  ["special-spacecowboy","Space Cowboy"],
+  ["special-viking-warrior","Viking Warrior"],
+  ["special-spy","Secret Agent"],
+  ["hat-bandana","Bandana"],
+  ["hat-beret","Beret"],
+  ["hat-wizard-hat","Wizard Hat"],
+  ["hat-helmet","Football Helmet"],
+  ["hat-safari","Safari Hat"],
+  ["hat-astronaut-helm","Space Helmet"],
+  ["shirt-leather","Leather Jacket"],
+  ["shirt-trenchcoat","Trenchcoat"],
+  ["shirt-toga","Toga"],
+  ["shirt-armor","Knight Armor"],
+  ["shirt-safari-vest","Safari Vest"],
+  ["shirt-bomber","Bomber Jacket"],
+].map(([id,name])=>({
+  id,name,slot:id.split('-')[0],
+  look:looks.find(q=>[q.hat,q.shirt,q.special].includes(id))
+}));
 
 const briefs=[
   'Pick up the cups, refill supplies and get every stall ready for the morning traffic.',
   'A coach just pulled in. Restock at the green carts and watch where you aim the spray.',
-  'Clear both aisles before handoff. Use the grabber to carry cups to the bins.'
+  'Clear both aisles before time runs out. Use the grabber to carry cups to the bins.'
 ];
 export const jobs=shifts.map(({name,seconds,jobs},i)=>({
-  name,seconds,place:'Men’s room',goal:jobs+' jobs',brief:briefs[i]
+  name,seconds,place:regulars.slice(2*i,2*i+2).map(q=>q.name).join(' & '),goal:jobs+' jobs',brief:briefs[i]
 }));
 export function wearing(gear,id){
+  const preset=looks.find(q=>q.id===id);
+  if(preset)return preset.special?{...gear,special:preset.special}:{hat:preset.hat,shirt:preset.shirt,special:null};
   const slot=id.split('-')[0];
   return {...gear,special:null,[slot]:id};
 }
 export function career(storage){
   const key='beaver.travel.v1';
-  const data={coins:0,owned:[],gear:{hat:'hat-cap',shirt:'shirt-polo',special:null},records:[],current:0};
+  const data={lockerVersion:2,coins:0,owned:[],gear:{hat:'hat-cap',shirt:'shirt-polo',special:null},records:[],current:0};
   let saved=!!storage;
   try{
     const s=JSON.parse(storage?.getItem(key));
     if(s&&Array.isArray(s.records)&&Array.isArray(s.owned)&&s.gear&&Number.isSafeInteger(s.coins)&&s.coins>=0){
       data.records=jobs.map((_,i)=>s.records[i]||null);
-      data.owned=s.owned.filter(id=>catalog.some(c=>c.id===id&&c.price>0));
+      // Older saves awarded Astronaut for any closing win. Remember it
+      // even when the suit was never worn. Preserve old balances as well.
+      data.owned=s.owned.filter(id=>catalog.some(c=>c.id===id));
+      if(!s.lockerVersion&&data.records[2]&&!data.owned.includes('special-astronaut'))data.owned.push('special-astronaut');
       data.coins=s.coins;data.current=Number.isInteger(s.current)&&jobs[s.current]?s.current:0;
       for(const slot of ['hat','shirt','special']){
         if(catalog.some(c=>c.id===s.gear[slot]&&c.slot===slot&&owned(c)))data.gear[slot]=s.gear[slot];
@@ -102,26 +119,32 @@ export function career(storage){
     try{storage.setItem(key,JSON.stringify(data));saved=true}catch{saved=false}
   }
   function open(i){return !!jobs[i]&&(i===0||!!data.records[i-1])}
-  function owned(item){return item.price===0||data.owned.includes(item.id)||item.price<0&&!!data.records[-item.price-1]}
+  function totalStars(){return data.records.reduce((n,r)=>n+(r?.stars||0),0)}
+  function owned(item){
+    if(data.owned.includes(item.id))return true;
+    const look=item.look||item;
+    if(look.stars)return totalStars()>=look.stars||data.owned.includes(look.special);
+    return look.shift==null||!!data.records[look.shift];
+  }
   function equip(id){
-    const item=catalog.find(c=>c.id===id);
-    if(!item)return false;
-    if(!owned(item)){
-      if(item.price<0||item.price>data.coins)return false;
-      data.coins-=item.price;data.owned.push(id);
-    }
+    const item=looks.find(q=>q.id===id)||catalog.find(c=>c.id===id);
+    if(!item||!owned(item))return false;
     data.gear=wearing(data.gear,id);persist();return true;
   }
-  function finish(index,points,elapsed,mistakes,overtime=false){
-    if(!open(index))return;
-    const stars=overtime?1:1+Number(!mistakes)+Number(elapsed<=jobs[index].seconds*.75);
-    const before=data.records[index],earned=50*stars+(before?0:125);
-    const prizes=before?[]:catalog.filter(c=>c.price===-index-1).map(c=>c.name);
-    data.coins+=earned;
-    data.records[index]={stars:Math.max(before?.stars||0,stars),best:Math.max(before?.best||0,points),
-      seconds:Math.min(before?.seconds??Infinity,Math.ceil(elapsed))};
+  function finish(index,points,elapsed,mistakes){
+    if(!open(index)||elapsed>jobs[index].seconds+1e-7)return;
+    const stars=1+Number(!mistakes)+Number(elapsed<=jobs[index].seconds*.75);
+    const before=data.records[index],space=looks.find(c=>c.stars),hasSpace=owned(space);
+    const ms=Math.round(elapsed*1000);
+    const better=!before||points>before.best||points===before.best&&ms<(before.ms??Infinity);
+    // Older saves tracked fastest time separately. Keep their score but do
+    // not show an unrelated time as the tie-breaker.
+    data.records[index]={stars:Math.max(before?.stars||0,stars),best:better?points:before.best,
+      ms:better?ms:before.ms,seconds:better?Math.ceil(elapsed):before.seconds};
     data.current=jobs[index+1]?index+1:0;
-    persist();return {stars,earned,prizes};
+    const prize=before?null:looks.find(c=>c.shift===index);
+    const bonus=!hasSpace&&owned(space)?space:null;
+    persist();return {stars,prize,bonus,priorBest:before?.best,priorMs:before?.ms};
   }
-  return {data,open,owned,equip,finish,get saved(){return saved}};
+  return {data,open,owned,equip,finish,totalStars,get saved(){return saved}};
 }

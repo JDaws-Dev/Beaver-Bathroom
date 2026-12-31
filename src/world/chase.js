@@ -61,7 +61,7 @@ export function chase(){
     rig.lead+=((reduce?0:speed)-rig.lead)*(1-Math.exp(-dt*7));
     rig.boost+=((!reduce&&speed>.9?1:0)-rig.boost)*(1-Math.exp(-dt*11));
   }
-  function lens(p,w,h){
+  function lens(p,w,h,intro=0){
     const {yaw,lead,boost}=rig;
     const portrait=clamp((1.45-w/h)/.8,0,1);
     const landscape=clamp((540-h)/160,0,1)*(w>h?1:0);
@@ -83,7 +83,7 @@ export function chase(){
     const offset=max(0,min(shoulder,
       (plan.wall-.38-Math.sign(sz)*(p.x+sx*reach))/max(.001,Math.abs(sz)),
       (sx<0?plan.south+1.78-p.z-sz*reach:p.z-plan.north+sz*reach+1.78)/max(.001,Math.abs(sx))));
-    const view=camera(w,h,[p.x+sz*offset,.849,p.z-sx*offset],pitch,yaw,radius,spanY*w/h,
+    const view=camera(w,h,[(p.x+sz*offset)*(1-intro),.849,p.z-sx*offset],pitch,yaw,radius,spanY*w/h,
       -2*(shoulder-offset)*h/(spanY*w),-.36+portrait*.067+landscape*.098);
     return {...view,pitch,yaw,player:p};
   }
@@ -150,6 +150,11 @@ export function radar(canvas){
         ctx.rect(x-8,z-8,16,16);
       }else ctx.arc(x,z,j===selected?11:8,0,PI*2);
       ctx.fill();ctx.stroke();
+    }
+    if(r.rival){
+      const q=r.rival.player;
+      ctx.beginPath();ctx.arc(q.x*k,q.z*k,15,0,PI*2);
+      ctx.fillStyle='#de67ff';ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.stroke();
     }
     ctx.translate(p.x*k,p.z*k);ctx.rotate(-yaw);
     ctx.beginPath();ctx.moveTo(0,-19);ctx.lineTo(13,12);ctx.lineTo(0,7);ctx.lineTo(-13,12);ctx.closePath();

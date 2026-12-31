@@ -1,3 +1,4 @@
+import {regulars} from './regulars.js';
 import {incidents} from './incidents.js';
 import {plan, islands, bins, solids, hinge, crowd, cup, spring, litter, release} from './physics.js';
 export {islands,bins,plan};
@@ -115,8 +116,11 @@ export const shifts=[
   {name:'Lunch rush',seconds:165,jobs:24},
   {name:'Closing shift',seconds:150,jobs:28},
 ];
-export function createRush(random=Math.random,round=0){
-  const schedule=shifts[round];
+// Two equal starting lanes, one shared checklist before the doors open.
+export const sprint={name:'Porcelain Cup',seconds:90};
+export function createRush(random=Math.random,round=0,seat=null){
+  const duel=seat!==null;
+  const schedule=duel?sprint:shifts[round];
   const r={
     state:'play',clock:0,elapsed:0,remaining:schedule.seconds,done:0,stock:2,tool:2,work:null,events:[],jobs:[],
     round,schedule,
@@ -140,21 +144,35 @@ export function createRush(random=Math.random,round=0){
   function stall(i,kind){add(kind,stalls[i],'Stall '+(i+1),1,'stall');r.hinges[i].angle=r.doors[i]=1}
   function sink(i,kind){add(kind,sinks[i],'Sink '+(i+1),1.22,'sink')}
   function floor(kind,x,z){add(kind,kind==='litter'?cup(x,z):{x,z},z<8?'North aisle':'South aisle',kind==='litter'?.165:.11,'floor')}
-  floor('tracks',-6.45,4.39);
-  stall(4,'clog');stall(pick(0,2),'roll');stall(pick(8,10),'bowl');
-  sink(2,'basin');sink(pick(5,6),'soap');
-  floor('litter',-.6,5.1);floor('coffee',6.82,2.94);
-  stall(pick(13,14),'bowl');stall(pick(16,17),'roll');stall(pick(19,20),'clog');stall(22,'roll');
-  sink(pick(8,9),'soap');sink(pick(12,14),'basin');
-  floor('tracks',2.1,12.3);floor('litter',-8.64,11.88);
-  sink(1,'mirror');sink(11,'mirror');
-  if(round>=1){
-    floor('coffee',-10.68,10.55);stall(18,'clog');sink(4,'mirror');floor('tracks',8.06,5.14);
+  if(duel){
+    r.race=true;
+    r.player.x=seat?.91:-.91;r.player.z=3.36;
+    for(const side of [-1,1]){
+      const bay=i=>side<0?i:11-i;
+      stall(bay(4),'clog');stall(bay(1),'bowl');stall(bay(5),'roll');
+      stall(12+bay(4),'bowl');stall(12+bay(1),'clog');stall(12+bay(3),'roll');
+      sink(side<0?2:5,'mirror');sink(side<0?9:14,'basin');
+      floor('tracks',side*6.45,4.39);
+      const i=side<0?1:4;
+      add('urinal',urinals[i],'Urinal '+(i+1),1.1,'urinal');
+    }
+  }else{
+    floor('tracks',-6.45,4.39);
+    stall(4,'clog');stall(pick(0,2),'roll');stall(pick(8,10),'bowl');
+    sink(2,'basin');sink(pick(5,6),'soap');
+    floor('litter',-.6,5.1);floor('coffee',6.82,2.94);
+    stall(pick(13,14),'bowl');stall(pick(16,17),'roll');stall(pick(19,20),'clog');stall(22,'roll');
+    sink(pick(8,9),'soap');sink(pick(12,14),'basin');
+    floor('tracks',2.1,12.3);floor('litter',-8.64,11.88);
+    sink(1,'mirror');sink(11,'mirror');
+    if(round>=1){
+      floor('coffee',-10.68,10.55);stall(18,'clog');sink(4,'mirror');floor('tracks',8.06,5.14);
+    }
+    if(round>=2){
+      stall(12,'roll');sink(15,'mirror');floor('litter',-9.81,2.15);stall(7,'bowl');
+    }
+    for(const i of [pick(1,2),pick(3,4)])add('urinal',urinals[i],'Urinal '+(i+1),1.1,'urinal');
   }
-  if(round>=2){
-    stall(12,'roll');sink(15,'mirror');floor('litter',-9.81,2.15);stall(7,'bowl');
-  }
-  for(const i of [pick(1,2),pick(3,4)])add('urinal',urinals[i],'Urinal '+(i+1),1.1,'urinal');
   r.goal=r.jobs.length;
   // Only guests detour around the mop jobs. Beaver can still step into a spill.
   // Bound the rotated row of five prints, including the toes at either end.
@@ -309,10 +327,12 @@ export function createRush(random=Math.random,round=0){
     r.people.push(q);
     return q;
   }
-  guest(6,'in');
-  Object.assign(guest(1,'inside'),{errand:'coffee',carryCoffee:true});
-  Object.assign(guest(15,'inside'),{errand:'towels',wait:22});
-  guest(9,'in');
+  if(!duel){
+    guest(6,'in');
+    Object.assign(guest(1,'inside'),{errand:'coffee',carryCoffee:true});
+    Object.assign(guest(15,'inside'),{errand:'towels',wait:22});
+    guest(9,'in');
+  }
   // Pairs wait beside the wash islands, then leave together after their story.
   const corner=pick(-1,1);
   function buddies(x,z,story,style,arriving=false){
@@ -321,6 +341,7 @@ export function createRush(random=Math.random,round=0){
     for(const speaker of [0,1]){
       const side=speaker?1:-1;
       const q={...traveler(style+speaker),phase:'chat',...pair[speaker],
+        regular:style===0||style===2?regulars[(style===2?6:0)+2*round+speaker]:null,
         yaw:atan2(-side*spread,-side*.31),walk:0,story,speaker};
       if(arriving){
         const [start,turn,mat]=passage(Math.sign(x),side*.44);
@@ -330,8 +351,10 @@ export function createRush(random=Math.random,round=0){
       r.people.push(q);
     }
   }
-  buddies(-2.83,3.08,corner>0?'shop':'trip',0);
-  buddies(5.05,12.28,corner>0?'map':'hat',2);
+  // Vary which regulars arrive at Beaver's end of the room.
+  const front=random()<.5?2:0;
+  if(!duel)buddies(-2.83,3.08,['sign','fish','song'][round],front);
+  if(!duel)buddies(5.05,12.28,corner>0?'map':'hat',2-front);
   let secondPair=false,visits=0;
   // Check the visible feet, not a future waypoint. Keep the guest's path and
   // reservation through the skid, so he can resume even if the sign moves.
@@ -347,7 +370,7 @@ export function createRush(random=Math.random,round=0){
         break;
       }
     }
-    if(!q.slip)return q.careful?1.18:2.18;
+    if(!q.slip)return q.careful?1.18:(q.regular?.pace??2.18);
     const t=r.clock-q.slip.start;
     return 3.35*max(0,1-t/.34)+2.18*clamp((t-.94)/.36,0,1);
   }
@@ -355,6 +378,10 @@ export function createRush(random=Math.random,round=0){
     for(let i=r.wetTiles.length-1;i>=0;i--)if(r.clock>=r.wetTiles[i].dryAt)r.wetTiles.splice(i,1);
     if(r.sign&&r.clock>=r.sign.until){
       r.sign=null;r.walkMap=baseMap;refresh();
+    }
+    if(duel){
+      for(const s of stalls)r.doors[s.i]=hinge(r.hinges[s.i],r.jobs.some(j=>j.fixture==='stall'&&j.i===s.i),dt);
+      return;
     }
     arrival-=dt;scenes.update(dt);
     if(!secondPair&&r.elapsed>34){
@@ -435,12 +462,12 @@ export function createRush(random=Math.random,round=0){
         const step=min(dist,dt*walkingSpeed(q));
         const turn=atan2(dx,dz)-q.yaw;
         q.yaw+=atan2(sin(turn),cos(turn))*min(1,dt*13);
-        q.walk+=step*4;q.x+=dx/dist*step;q.z+=dz/dist*step;
+        q.walk+=step*(q.regular?.step??4);q.x+=dx/dist*step;q.z+=dz/dist*step;
       }
     }
     r.people=r.people.filter(q=>q.phase!=='gone');
     stalls.forEach((s,i)=>{
-      const open=r.jobs.some(j=>j.fixture==='stall'&&j.i===i)||r.people.some(q=>q.stall===i&&(q.phase==='in'||q.phase==='wash')&&gap(q,s)<2.53);
+      const open=(i===4&&r.duck&&r.duck.z<plan.north+.32)||r.jobs.some(j=>j.fixture==='stall'&&j.i===i)||r.people.some(q=>q.stall===i&&(q.phase==='in'||q.phase==='wash')&&gap(q,s)<2.53);
       r.doors[i]=hinge(r.hinges[i],open,dt);
     });
   }
@@ -480,6 +507,7 @@ export function createRush(random=Math.random,round=0){
       }
       r.score-=50;r.splashes++;
       r.events.push({type:'splash'});
+      scenes.sprayed(hit);
       r.work=null;
     }
     return true;
@@ -497,13 +525,19 @@ export function createRush(random=Math.random,round=0){
   function complete(j){
     if(j.extra)scenes.finish(j);
     else finishJob(j);
-    if(j.tool===0){
+    if(j.tool===0&&!duel){
       const tile={x:j.x,z:j.z,radius:j.kind==='drip'?.56:1.16,dryAt:r.clock+12,fallen:new Set()};
       r.wetTiles.push(tile);
       markFloor(tile);
     }
   }
   function finishJob(j){
+    if(!duel&&j.kind==='clog'&&j.i===4){
+      // The missing bath toy clears the lip, bounces and joins the loose
+      // props in the aisle. It never adds another job to the checklist.
+      r.duck={...cup(j.x-.19,j.z-plan.bowl),kind:'duck',y:.96,vx:.88,vy:5.35,vz:3.39,yaw:-2.89,spin:6.1,start:r.clock};
+      scenes.surprise();
+    }
     if(j.kind==='urinal')r.flush[j.i]=r.clock+1.27;
     if(j.kind==='cart')r.stock=3;
     else {
@@ -540,7 +574,7 @@ export function createRush(random=Math.random,round=0){
     spring(p,'lean',0,15,.61,dt);
     p.step+=dt*hypot(p.vx,p.vz)*3.12;
     const j=r.work?.j;
-    const yaw=r.shot?.angle??(j?atan2(j.x-p.x,j.z-p.z):input.facing??p.yaw);
+    const yaw=r.shot?.angle??(j&&j.tool!==4?atan2(j.x-p.x,j.z-p.z):input.facing??p.yaw);
     const turn=atan2(sin(yaw-p.yaw),cos(yaw-p.yaw))*min(1,dt*19);
     p.yaw+=turn;
     // The heavy tail trails a turn. Belt keys take longer to stop swinging.
@@ -558,17 +592,33 @@ export function createRush(random=Math.random,round=0){
         r.work.nextSpray+=.397;
         squirt({x:j.x,y:2.13,z:j.z-.92*j.side});
       }
-      if(r.work&&r.work.time>=j.duration){
+      // Hold the last pose until the room awards the job. Only the
+      // server can retire a shared fixture, including in a photo finish.
+      if(duel&&j.id>0){
+        r.work.time=min(r.work.time,j.duration);
+      }else if(r.work&&r.work.time>=j.duration){
         if(j.kind==='litter'){
           r.held=j;r.events.push({type:'picked'});
         }else if(j.kind!=='bin')complete(j);
         r.work=null;
       }
     }
+    if(duel)return;
     r.remaining=max(0,schedule.seconds-r.elapsed);
+    if(r.remaining<1e-7)r.remaining=0;
     if(!r.jobs.length)r.state='won';
-    else if(!r.remaining&&!r.overtime)r.state='late';
+    else if(!r.remaining)r.state='late';
     if(r.state!=='play')r.events.push({type:r.state});
   }
-  return {r,advance,use,squirt,drop:()=>r.state==='play'&&r.held?.kind!=='drink'&&release(r)};
+  function award(j,ours){
+    if(!duel||!r.jobs.includes(j))return;
+    if(r.work?.j===j)r.work=null;
+    if(ours)finishJob(j);
+    else{
+      r.jobs.splice(r.jobs.indexOf(j),1);
+      if(j.tool===0)aisles=guestMap();
+      if(j.kind==='urinal')r.flush[j.i]=r.clock+1.27;
+    }
+  }
+  return {r,advance,use,squirt,award,drop:()=>r.state==='play'&&r.held?.kind!=='drink'&&release(r)};
 }

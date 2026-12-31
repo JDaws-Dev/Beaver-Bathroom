@@ -1,3 +1,4 @@
+import {raceGear,syncRace} from './duel.js';
 import {opportunity} from './incidents.js';
 import { chase, radar, relative, focus, contact } from './chase.js';
 import { createRush, bins, spray, tools, inReach, pursuit, route, waypoint, nearest, gap, needsStock, clear } from './rush.js';
@@ -26,7 +27,7 @@ const conditions={
 export function shift(container,draw,room,actors,reduce,host){
   const audio=shiftAudio();
   const show=arena(draw,room,actors),follow=chase();
-  let level=0;
+  let level=0,link=null;
   const screen=document.createElement('section');
   screen.id='round';
   screen.setAttribute('aria-label','Morning shift');
@@ -54,7 +55,7 @@ export function shift(container,draw,room,actors,reduce,host){
   const keys=new Set(),drag=new Map(),controls=new AbortController();
   const on=(el,name,fn,options)=>el.addEventListener(name,fn,{...options,signal:controls.signal});
   let game,view,paused,started,age,notice,goal,path,autoUse,selected,hover,locked=false,lockTime=0,freeLook=false;
-  const active=()=>game?.r.state==='play'&&!paused;
+  const active=()=>game?.r.state==='play'&&!paused&&(!link||game.r.ready);
   const coarse=()=>matchMedia('(pointer:coarse)').matches||innerWidth<=900;
   const rack=toolbelt(screen,on,active,()=>game.r.tool,equip,toolArt);
   function requestLook(e){
@@ -71,7 +72,13 @@ export function shift(container,draw,room,actors,reduce,host){
     stick.hidden=true;release();
   }
   function launch(e){
-    audio.reset();rack.reset();game=createRush(Math.random,level);follow.reset();reset();started=false;paused=false;age=0;notice=0;
+    if(!link)host.begin?.(level);
+    audio.reset();rack.reset();game=link?createRush(()=>.5,0,link.view.seat):createRush(Math.random,level);follow.reset();
+    if(link){
+      game.r.ready=false;game.r.intro=1;
+      follow.rig.yaw=follow.rig.targetYaw=0;
+    }
+    reset();started=!!link;paused=false;age=0;notice=0;
     screen.setAttribute('aria-label',game.r.schedule.name);
     $('notice').textContent='';modal.hidden=true;
     container.classList.add('rush-on');
@@ -80,7 +87,7 @@ export function shift(container,draw,room,actors,reduce,host){
     if(e?.isTrusted)audio.start();
   }
   function leave(){
-    audio.reset();reset();game=null;view=null;
+    link?.stop();link=null;audio.reset();reset();game=null;view=null;
     container.classList.remove('rush-on');
     host.back();
   }
@@ -103,6 +110,10 @@ export function shift(container,draw,room,actors,reduce,host){
     paused=!paused;
     if(paused){
       audio.pause();
+      if(link){
+        panel('Porcelain Cup','Leave the race?','The clock keeps running while you’re here.',[['Keep playing',toggle]]);
+        return;
+      }
       panel(game.r.schedule.name,'On break',coarse()?
       'Move left thumb · Look right thumb<br>Pick a tool on the belt, then tap a job.<br>Swipe to cycle or hold the view for tools.':
       'WASD to move · Mouse to look · Shift to run<br>Scroll or Q/E to cycle · X for last tool<br>Hold right-click for tools · 1–6 to equip<br>Click to work · F for next job',
@@ -125,11 +136,11 @@ export function shift(container,draw,room,actors,reduce,host){
     const r=game.r;
     audio.finish(r.state==='won');
     if(r.state==='late'){
-      panel('End of shift','Time to hand off',r.score+' pts · '+r.done+' of '+r.goal+' jobs finished. '+r.jobs.length+' left on the list.',
-        [['Finish on overtime',e=>{r.overtime=true;r.state='play';modal.hidden=true;requestLook(e);audio.start()}],['Try again',launch]]);
+      panel('End of shift','Time’s up!',r.done+' of '+r.goal+' jobs done · '+r.score+' pts. Finish all '+r.goal+' before the buzzer to post a score.',
+        [['Try again',launch]]);
     }else{
       reset();game=null;view=null;container.classList.remove('rush-on');
-      host.complete(r.score,r.elapsed,r.splashes,r.overtime);
+      host.complete(r.score,r.elapsed,r.splashes,r);
     }
   }
   function drop(){
@@ -215,7 +226,8 @@ export function shift(container,draw,room,actors,reduce,host){
       return;
     }
     if(game.use(j)){
-      started=true;notice=0;cancelRoute();follow.face(r.player,j);
+      started=true;notice=0;cancelRoute();
+      if(j.tool!==4)follow.face(r.player,j);
     }else if(j.kind==='cart')announce('Supplies full');
   }
   function look(dx,dy){
@@ -353,8 +365,8 @@ export function shift(container,draw,room,actors,reduce,host){
   }
   function hud(r,dt){
     const write=(el,text)=>{if(el.textContent!==text)el.textContent=text};
-    write($('round-count'),r.done+' / '+r.goal+' jobs');
-    write($('points'),r.score+' pts');
+    write($('round-count'),link?'You '+r.done:r.done+' / '+r.goal+' jobs');
+    write($('points'),link?'Rival '+r.opponent:r.score+' pts');
     const caption=r.remarkUntil>r.elapsed?r.remark:r.caption;
     $('banter').hidden=!caption||!active()||rack.open;
     write($('banter'),caption||'');
@@ -368,7 +380,7 @@ export function shift(container,draw,room,actors,reduce,host){
       write(offer.querySelector('b'),title);
       write(offer.querySelector('small'),(coarse()?'':'R · ')+action);
     }
-    write($('round-time'),r.overtime?'Overtime':clock(Math.ceil(r.remaining))+' left');
+    write($('round-time'),clock(Math.ceil(r.remaining))+' left');
     belt.forEach((b,i)=>{
       const chosen=String(i===r.tool);
       if(b.getAttribute('aria-pressed')!==chosen)b.setAttribute('aria-pressed',chosen);
@@ -417,34 +429,52 @@ export function shift(container,draw,room,actors,reduce,host){
   function frame(dt,gear,w,h){
     if(!game)return;
     const r=game.r,p=r.player;
+    if(link&&r.state==='play'){
+      const v=link.view;
+      syncRace(game,link,dt);
+      if(paused)link.pose.job=0;
+      if(goal?.id>0&&!r.jobs.includes(goal)){cancelRoute();announce('Rival got there first')}
+      if(v.end){
+        r.state='result';paused=false;audio.finish(false);link.stop(false);
+        const result=r.done===r.opponent?'It’s a tie!':r.done>r.opponent?'You win!':'Rival wins!';
+        panel('Porcelain Cup',v.end==='done'?result:v.end==='left'?'Player left':'Connection lost',
+          'Jobs cleaned · You '+r.done+' · Rival '+r.opponent,[]);
+      }else if(!r.ready)announce((v.seat?'You’re teal':'You’re red')+' · '+Math.ceil(-v.elapsed),.16);
+    }
     if(active()){
-      if(rack.open)dt*=.18;
+      if(rack.open&&!link)dt*=.18;
       if(!started){r.clock+=dt;r.drawTime=max(0,r.drawTime-dt)}
       else{
         age+=dt;
         while(age>=1/120&&active()){game.advance(1/120,readInput());age-=1/120}
       }
-      if(r.work)follow.face(p,r.work.j);
+      // A grabbed cup moves to Beaver's side. Tracking it turns the camera
+      // further every frame as the cup follows the rotating hand.
+      if(r.work&&r.work.j.tool!==4)follow.face(p,r.work.j);
       else if(goal)follow.face(p,path.length>1?{...path[0],y:1}:goal);
       const edge=freeLook&&!goal&&hover&&hover.y>90&&hover.y<h-105?(hover.x<23?-1:hover.x>w-23?1:0):0;
       if(!rack.open)follow.orbit(edge*1.95*dt,0);
       follow.update(dt,p,reduce.matches);
       if(!started)p.yaw=follow.rig.yaw+PI;
     }
-    view=follow.lens(p,w,h);
-    selected=goal||(r.held?.kind==='drink'?r.returnSpot:r.held&&bins.find(b=>inReach(p,b)))||focus(view,r,w,h);
-    show(r,gear,view);
+    if(link&&r.intro&&(r.moving||goal||r.work||keys.size||drag.size||Math.abs(follow.rig.targetYaw)>.02)){
+      r.moving=true;r.intro=max(0,r.intro-dt*3.5);
+    }
+    view=follow.lens(p,w,h,r.intro);
+    selected=goal||(r.intro===1&&nearest(r))||(r.held?.kind==='drink'?r.returnSpot:r.held&&bins.find(b=>inReach(p,b)))||focus(view,r,w,h);
+    show(r,link?raceGear[link.view.seat]:gear,view);
     scope.draw(r,view.yaw,selected);
     if(active())audio.frame(r,view.yaw);
     let bonus=0,reason;
     for(const e of r.events.splice(0)){
       if(e.type==='clean'){
-        announce(e.j.kind==='litter'?'Trash collected · +100':e.j.kind==='cart'?'Supplies loaded':e.j.location+' · +100',1.08);
+        announce(e.j.kind==='cart'?'Supplies loaded':link?e.j.location+' · +1 job':e.j.kind==='clog'&&e.j.i===4?'Duck rescued · +100':e.j.kind==='litter'?'Trash collected · +100':e.j.location+' · +100',1.08);
         audio.complete(e.j);
       }else if(e.type==='bonus'){
         bonus+=e.points;reason=e.text;
       }
       else if(e.type==='spray')audio.spray();
+      else if(e.type==='splash')announce('Guest sprayed · −50',1.65);
       else if(e.type==='picked')notice=0;
       else if(e.type==='dropped')announce('Dropped on the floor',.75);
       else if(e.type==='late'||e.type==='won')finish();
@@ -455,7 +485,7 @@ export function shift(container,draw,room,actors,reduce,host){
     }
   }
 
-  return {start(i,e){level=i;launch(e)},get active(){return !!game},pad,frame,dispose(){
-    audio.dispose();release();controls.abort();screen.remove();container.classList.remove('rush-on');
+  return {start(i,e,room=null){link=room;level=i;launch(e)},get active(){return !!game},pad,frame,dispose(){
+    link?.stop();audio.dispose();release();controls.abort();screen.remove();container.classList.remove('rush-on');
   }};
 }

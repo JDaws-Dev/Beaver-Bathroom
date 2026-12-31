@@ -22,11 +22,12 @@ article>*{flex-shrink:0}
 article .nameplate,.meta,.selection{display:flex;align-items:center;justify-content:space-between;gap:8px}
 article .nameplate{font-size:clamp(14px,2.18dvh,20px);padding:0 4px;color:var(--cream)}
 .nameplate b{font-weight:850}
-.cash{display:inline-flex;align-items:center;gap:7px;font-weight:800;font-variant-numeric:tabular-nums;font-size:16px;color:#ffe5a1}
-.cash i{border-radius:50%;background:#f8ae27;border:2px solid #ffe79e;box-shadow:inset 0 0 0 2px #e89518,0 2px 0 #996122;font:900 15px/21px system-ui;color:#9c5410;width:25px;text-align:center}
 .ticket{position:relative;padding:clamp(14px,3.3dvh,29px) 6%;background:repeating-linear-gradient(0deg,#a97d3908 0 1px,transparent 1px 4px),linear-gradient(126deg,#fff7da,#f7dda3);color:#2c3126;border-radius:6px;box-shadow:0 3px 1px #0b2721;text-align:left}
 .ticket:before,.ticket:after{content:'';position:absolute;bottom:36px;width:16px;height:16px;border-radius:50%;background:#184137;left:-8px}
 .ticket:after{left:auto;right:-8px}
+#title-screen[data-page=jobs] .brand{display:none}
+.receipt-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#receipt .receipt-actions button{font-size:14px;padding:5px 7px}
 .ticket small{font-size:12px;font-weight:900;text-transform:uppercase;letter-spacing:.16em;color:#9f341e}
 .ticket h1{font:1000 clamp(23px,3.04vw,37px)/1.1 Georgia,serif;letter-spacing:-.045em;margin:7px 0 16px}
 .meta{border-top:2px dashed #48371a55;padding-top:11px;font-weight:800;font-size:14px}
@@ -142,7 +143,6 @@ article button[aria-pressed=true] small{color:#775020}
 #marquee nav button:is(:hover,:focus-visible){background:#26596c;color:#ffed90}
 .account{position:absolute;left:max(2.4vw,env(safe-area-inset-left));top:max(2.7dvh,env(safe-area-inset-top));border:1px solid #9ddddc66;border-radius:24px;background:#041b31cc;box-shadow:0 4px 8px #00162238;color:#f1fbff;gap:15px;padding:6px 14px 6px 17px;font-size:14px;font-weight:800}
 .account b{gap:7px;font-weight:800}
-.account .cash{font-size:15px}
 .suds,.suds i,.suds i:after,.suds i:before{position:absolute;pointer-events:none}
 .suds{inset:0;overflow:hidden}
 .suds i{width:calc(var(--size)*1vw);aspect-ratio:1;border-radius:50%;border:1px solid #deffff98;background:radial-gradient(ellipse at 32% 18%,#fff 0 4%,#ffffff59 6%,transparent 17%),radial-gradient(circle at 51% 46%,transparent 45%,#9bf8fa5e 68%,#fefffc8a 73%);box-shadow:inset -2px -3px 7px #74e5ff91,inset 2px 2px 3px #ffffff6e;animation:float 7s ease-in-out alternate infinite}
@@ -172,5 +172,138 @@ article button[aria-pressed=true] small{color:#775020}
  #marquee nav button{font-size:12px;padding:3px 5px;min-height:37px}
  #game-container #marquee #play-rush{min-height:14dvh;margin-bottom:5px;border-radius:12px}
  .account{display:none}
- .account .cash{font-size:12px}
+}
+
+/* High scores are available from the marquee and the time clock receipt. */
+#marquee nav{gap:clamp(2px,.7vw,14px)}
+#marquee nav button{gap:.32em;padding-inline:4px;font-size:clamp(12px,min(1.36vw,2.42dvh),20px)}
+#marquee [data-scores] svg{color:#ffda65}
+#receipt .receipt-actions{grid-template-columns:1.14fr 1.16fr .78fr}
+#game-container[data-solo] #receipt .receipt-actions{grid-template-columns:1fr 1fr}
+#receipt [data-scores]{color:#ffdb7f}
+#receipt article{max-height:calc(100dvh - 32px - env(safe-area-inset-bottom) - env(safe-area-inset-top))}
+.leaders::backdrop{background:#031824a8}
+.leaders{
+ color:#fff2cc;background:linear-gradient(#205747,#0b302c);border-radius:19px;
+ border:3px solid #22201b;box-shadow:inset 0 0 0 3px #efb352,0 6px #4c3019,0 18px 60px #061126a1;
+ padding:19px;width:min(94vw,463px);max-height:calc(100dvh - 36px - env(safe-area-inset-bottom) - env(safe-area-inset-top));
+ font-size:14px;overscroll-behavior:contain
+}
+.leaders[open]{display:flex;flex-direction:column;gap:10px}
+.leaders>*{flex:none}
+.leaders header,.leaders form,.leaders label{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.leaders header b{font:900 26px Georgia;letter-spacing:-.025em}
+.leaders button{border-radius:9px;border:1px solid #ffeead50;min-height:42px;padding:5px;font:bold 14px system-ui;background:#0d302c}
+.leaders header button{width:42px;font-size:23px;line-height:1}
+.leaders nav{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.leaders button[aria-pressed=true],.leaders form button{background:linear-gradient(#ffdf78,#ffb71a);color:#3a2008;box-shadow:0 3px #944315}
+.score-head,.score-list>div{display:grid;grid-template-columns:14% 33% 24% 29%;align-items:center;padding:0 10px}
+.score-head{font-size:11px;color:#ffe2a5;text-transform:uppercase;font-weight:800;letter-spacing:.05em}
+.leaders .score-list{flex:0 1 auto;min-height:54px;overflow:auto;touch-action:pan-y;color:#254139;background:#fff1cd;border-radius:7px;font-weight:750;font-variant-numeric:tabular-nums;padding:6px 0;text-align:center;line-height:42px}
+.score-list>div{border-bottom:1px dashed #8f774970;text-align:left}
+.score-list>div:first-child{background:#ffdc75;color:#6d310d}
+.score-list>div:last-child{border-bottom:none}
+.score-list>div.mine{box-shadow:inset 5px 0 #c23d1f;color:#8f2b11}
+.score-list span:nth-child(2){font-weight:950}
+.score-head span:nth-child(n+3),.score-list span:nth-child(n+3){text-align:right}
+.score-list button{color:var(--cream);padding:5px 14px}
+.leaders output{font-size:13px;text-align:center}
+.leaders form{border-top:1px solid #ffedc149;padding-top:10px}
+.leaders input{width:79px;padding:7px 2px;border-radius:6px;text-align:center;font:900 20px monospace;color:#183d34;background:var(--cream);letter-spacing:.08em;border:2px solid #ffcb64;user-select:text;-webkit-user-select:text}
+.leaders form button{flex:1}
+@media(max-aspect-ratio:1/1){
+ #marquee nav{gap:1.3vw}
+ #marquee nav button{font-size:clamp(12px,3.57vw,19px)}
+}
+@media(max-width:380px){
+ .leaders{padding:12px;font-size:12px}.leaders button{font-size:12px}
+ #receipt .receipt-actions button{padding:4px;font-size:12px}
+}
+@media(max-height:540px) and (orientation:landscape){
+ #marquee nav button{font-size:clamp(10px,1.49vw,13px)}
+ .leaders[open]{gap:5px;padding:11px 16px;max-height:94dvh}
+ .leaders header b{font-size:21px}.leaders button{min-height:36px}
+ .leaders form{padding-top:5px}.leaders .score-list{line-height:33px}
+}
+.ticket .review{display:block;font:italic 16px/1.23 Georgia;color:#664523;max-width:33em}
+@media(max-height:540px) and (orientation:landscape){
+ #receipt article{gap:6px;padding:11px;max-height:96dvh}
+ #receipt .ticket{padding:6px 17px}
+ #receipt .ticket h1,#receipt .ticket p{margin:2px 0}
+ .ticket .review{font-size:13px}
+ #receipt .receipt-actions button{min-height:36px}
+}
+#marquee .start-row{display:flex;justify-content:center;gap:3%;width:96%}
+#game-container #marquee .start-row #play-rush{width:66%}
+#marquee [data-race]{
+ width:24%;transform:skewX(-6deg);margin:0 0 8px;border:3px solid #122330;
+ border-radius:15px;color:#f1ffff;background:linear-gradient(#25bda4,#11867a 46%,#086659 47%,#07514e);
+ box-shadow:inset 0 0 0 2px #70ebcd,0 5px #043934,0 9px #102238;
+ font:1000 italic clamp(21px,min(3.1vw,5dvh),46px)/1 system-ui;text-shadow:0 2px #013d37
+}
+#marquee [data-race]:hover{filter:brightness(1.14)}
+.lobby .options:not([hidden]){display:flex;flex-direction:column;gap:14px}
+.lobby .create{font-size:19px;background:#fac23e;color:#2d240d;min-height:50px}
+.lobby p{margin:0 0 8px;line-height:1.45;font-size:16px}
+.lobby input{width:42%;letter-spacing:.14em}
+.lobby .room-code{font:900 clamp(38px,10vw,60px) monospace;letter-spacing:.14em;text-align:center}
+.lobby .room-code:empty,.lobby output:empty{display:none}
+@media(max-aspect-ratio:1/1){
+ #marquee [data-race]{font-size:clamp(22px,4dvh,34px)}
+ #marquee .start-row{max-width:65dvh}
+}
+.leaders{inset:50dvh 0 auto;margin:0 auto;translate:0 -50%}
+@media(max-width:365px) and (orientation:portrait){
+ #receipt article{padding:12px;gap:8px}
+ #receipt .ticket{padding:10px 13px}
+ #receipt .ticket h1{font-size:22px;margin:3px 0}
+ #receipt .meta{font-size:11px}
+ #receipt .meta span+span{padding-left:6px}
+ #receipt .review{font-size:14px}
+ #receipt .ticket p{margin:3px 0}
+}
+
+.star-count{color:#ffe295;font-weight:850;white-space:nowrap;font-variant-numeric:tabular-nums}
+.categories{grid-template-columns:repeat(4,1fr);gap:4px}
+.categories button{padding-inline:4px}
+.rack{grid-auto-rows:minmax(49px,auto)}
+.rack.looks{grid-auto-rows:minmax(65px,auto)}
+.looks [data-item=space]{grid-column:span 2}
+.looks small{font-size:11px}
+#receipt .meta{align-items:center;letter-spacing:0;font-variant-numeric:tabular-nums}
+#receipt .rating{font-size:clamp(17px,3.3dvh,27px);letter-spacing:1px;white-space:nowrap}
+#receipt .review{margin-top:7px}
+.rewards{display:flex;gap:6px}
+.rewards button{flex:1;display:flex;align-items:center;justify-content:space-between;text-align:left;background:#0d3632;color:#fff3ce;font-weight:850}
+.rewards small{font-size:10px;text-transform:uppercase;letter-spacing:.11em;color:#94efce;margin:0}
+.rewards b{padding:7px 11px;border-radius:6px;background:#ffda72;color:#3b2413;font-size:14px}
+.rewards button:disabled{filter:none;opacity:1}
+.rewards button:disabled b{background:#b4f4d6;color:#0c352a}
+.rewards button:not(:only-child){font-size:13px;padding:6px;gap:3px}
+.rewards button:not(:only-child) b{font-size:12px;padding:5px 6px;text-align:center}
+@media(max-aspect-ratio:1/1){
+ #receipt .ticket{padding:11px 17px}
+ #receipt .ticket h1{margin:2px 0 6px}
+ .rack.looks{grid-auto-rows:minmax(54px,auto)}
+}
+@media(max-height:540px) and (orientation:landscape){
+ #receipt .nameplate{font-size:13px}
+ #receipt .ticket{padding:4px 15px}
+ #receipt .ticket h1{font-size:20px}
+ #receipt .review{margin-top:4px}
+ .rewards button{min-height:39px;padding:4px 8px;font-size:14px}
+ .rack.looks{grid-auto-rows:minmax(48px,auto)}
+ .rack.looks small{font-size:10px}
+}
+@media(max-aspect-ratio:1/1) and (max-height:680px){
+ [data-page=locker] article{max-height:59dvh;gap:6px;padding:10px}
+}
+@media(max-width:365px){
+ .categories button{font-size:12px}
+ .rack.looks button{font-size:12px;padding:4px}
+ .looks small{font-size:10px}
+ #receipt .ticket{padding:8px 11px}
+ #receipt .rating{font-size:16px}
+ .rewards button:not(:only-child){flex-direction:column}
+ .rewards button:not(:only-child) small{display:none}
 }

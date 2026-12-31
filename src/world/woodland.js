@@ -1,3 +1,4 @@
+import {regularModels} from './regulars.js';
 // Small mammals share a skeleton. Their eyes, markings and ear profiles define
 // each silhouette. Material numbers map to the cloth and fur shader in renderer.
 export function woodlandDetail({add,group,label}){
@@ -199,7 +200,7 @@ export function woodlandDetail({add,group,label}){
       }
     });
   }
-  function outfit({job,top,trim},width,step){
+  function outfit({job,top,trim,kind},width,step){
     // Follow the shirt's width and depth. Shoulder straps wrap over to the back.
     const leather='#513828',steel='#bbbfaa',gold='#eba949',navy='#243444';
     const scale=width/.267;
@@ -290,7 +291,7 @@ export function woodlandDetail({add,group,label}){
       // Home and away numbers are legible from either side of the aisle.
       add('pipe',cream,0,.575,0,.285,.039,.302,-6);
       for(const y of [.103,.15])add('pipe',cream,0,y,.015,.547,.024,.456,-6);
-      for(const s of sides)label(job,cream,0,.345,s*.236,job.length===1?.111:.211,.146,0,s>0?0:PI);
+      for(const s of sides)if(s<0||kind!=='boar')label(job,cream,0,.345,s*.236,job.length===1?.111:.211,.146,0,s>0?0:PI);
     });
   }
   function guestHead(t,blink,talk,hit,n,look,matching){
@@ -357,5 +358,6 @@ export function woodlandDetail({add,group,label}){
       }
     });
   }
-  return {surface,looks,outfit,scarlet,beaverHead,guestHead,tail,uniform};
+  const regular=regularModels({add,group},eyes,headwear);
+  return {regular,surface,looks,outfit,scarlet,beaverHead,guestHead,tail,uniform};
 }

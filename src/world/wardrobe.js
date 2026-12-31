@@ -113,9 +113,16 @@ export function tailor({add,group,label}){
           ball(color,s*.503,.003,-.04,.234,.438,.455,2);
           pipe(black,s*.595,.014,-.033,.282,.062,.28,2,0,0,PI/2);
           ball(h==='helmet'?gold:'#39bcc9',s*.628,.019,-.04,.044,.17,.17,3);
-          if(h==='helmet')box(silver,s*.391,-.115,.341,.036,.047,.473,2,0,-s*.43);
+          if(h==='helmet'){
+            // Run the guard below the teeth, clear of Beaver's muzzle.
+            box(silver,s*.459,-.215,.275,.044,.045,.516,2,.52,-s*.36);
+            box(silver,s*.303,-.336,.545,.04,.044,.284,2,.15,-s*.83);
+          }
         }
-        if(h==='helmet')box(silver,0,-.117,.556,.624,.048,.04,2);
+        if(h==='helmet'){
+          box(silver,0,-.355,.638,.422,.044,.04,2);
+          badge('82',white,.512);
+        }
         else if(h==='robot'){pipe(black,0,.677,0,.043,.278,.043,2);ball(red,0,.83,0,.138,.138,.138,3)}
         else{box('#384557',0,.355,.477,.322,.135,.104,2);box('#93eef2',0,.355,.535,.239,.059,.012,3)}
       }

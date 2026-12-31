@@ -116,6 +116,11 @@ export function castPair(draw,style){
     }
   }
   function customer(p,t){
+    if(hybrid&&p.regular){
+      const {width,height}=p.regular;
+      group(0,0,0,0,0,0,[width,height,width],()=>guestBody(p,t,0,p.regular));
+      return;
+    }
     const n=p.style??0;
     const width=[1,1.09,.943,1.13,.957,1.04][n];
     const look=hybrid?.looks[p.variant??0][n];
@@ -161,14 +166,37 @@ export function castPair(draw,style){
     const wash=p.phase==='washing'&&!p.protest&&!p.nod;
     const drying=p.phase==='blowing'&&!(p.splashedUntil>t)?ease((2.32-p.wait)/.22)*ease(p.wait/.22):0;
     const hit=max(0,min(1,((p.splashedUntil||0)-t)*3,(t+1.12-(p.splashedUntil||0))*12));
+    const kind=look?.kind;
     const stride=p.walk,step=sin(stride)*walk,chat=p.speaking&&!hit?1:0;
     const beat=look?(p.id??n)*2.39:0;
     const limb=look?.limb??1,stance=look?.stance??.56;
     const hips=(look?.leg??(clay?.56:woods?.68:.798))+.041*abs(step)+.008*cos(t*3+beat)-.185*skid-.093*catchUp;
-    const width=hybrid?[.267,.282,.302,.221,.28,.256][n]*look.build:clay?.329:woods?.247:.224;
-    const skin=clay&&!n?'#cc784b':woods?'#38242a':complexions[n][0],pants=hybrid?look.pants:clay?'#c4ab78':woods?'#3f5052':'#323a4d';
+    const width=look?.chest??(hybrid?[.267,.282,.302,.221,.28,.256][n]*look.build:clay?.329:woods?.247:.224);
+    const skin=kind?look.coat:clay&&!n?'#cc784b':woods?'#38242a':complexions[n][0],pants=hybrid?look.pants:clay?'#c4ab78':woods?'#3f5052':'#323a4d';
     const top=hybrid?look.top:clay?vacation[n]:woods?jerseys[n]:complexions[n][2];
-    if(hybrid)hybrid.tail(n,hips,t,step,look.coat);
+    if(kind){
+      // The tail follows the hips so it clears the floor on a skid.
+      group(0,hips,-.184,.93+.09*step,-.29+.19*sin(t*2.7),0,1,()=>{
+        if(kind==='gator'){
+          add('cone',look.coat,0,-.277,0,.257,.68,.256,-1,PI);
+          for(let i=0;i<4;i++)add('cone','#386538',0,-i*.113,-.114+.015*i,.105,.119,.113,-1,-1.89);
+        }else if(kind==='skunk'){
+          group(0,-.13,-.187,-1.52+.1*step,0,.178*sin(t*2.3),1,()=>{
+            orb(look.coat,0,.25,0,.371,.819,.33,-1);
+            orb(ivory,0,.313,-.096,.189,.711,.169,-1);
+          });
+        }else if(kind==='mouse'){
+          for(let k=0;k<7;k++)orb('#da897d',.053*k,-.084*k+.008*k*k,-.026*k,.082,.112,.072,-1,0,0,.7);
+        }else if(kind==='frog'||kind==='walrus'){
+          if(kind==='walrus')for(const s of sides)orb(look.coat,s*.078,-.093,.022,.122,.234,.077,-1,0,0,s*.48);
+        }else if(kind==='duck'||kind==='owl'||kind==='rooster'||kind==='pelican'){
+          for(const s of [-1,0,1])add('ear',s?look.coat:ivory,.068*s,-.052,-.117,.125,.345,.121,-1,1.7,0,s*.3);
+        }else{
+          tube(look.coat,0,-.126,0,.051,.261,.052,-1);
+          orb(kind==='boar'?look.coat:ink,0,-.23,0,.093,.168,.087,-1);
+        }
+      });
+    }else if(hybrid)hybrid.tail(n,hips,t,step,look.coat);
     else if(woods)group(0,hips,-.213,.98+.11*step,.39*sin(t*2.9)-.59,0,1,()=>{
       orb(coats[n],0,-.337,0,.269,.71,.277);
       add('cone','#ffe6b9',0,-.686,0,.231,.296,.244,0,PI);
@@ -192,9 +220,12 @@ export function castPair(draw,style){
       orb(pants,...knee,clay?.252:.204*limb,.154,clay?.252:.2*limb);
       boots(...foot,s,rise-(s===side?1.65*skid:0),hybrid?look.shoes:clay?'#6a3925':woods?'#b44326':'#52372b',clay?'#38211f':ivory,1,look?.socks);
     }
+    const idle=p.phase==='chat'&&!chat&&!hit&&!brace;
+    const habit=idle?max(0,cos(t*1.47+beat))**5:0;
+    const roll=kind==='duck'?.129:kind==='bison'?.055:kind==='steer'?.077:.032;
     const lean=look&&!wash&&!hit?look.lean:0;
     group(0,hips,0,.061*walk+.15*Number(wash)+.09*drying-.25*hit+lean-.71*skid+.31*catchUp,
-      .125*step+.24*side*skid,.032*step+lean*.29+side*(.195*skid-.13*catchUp),1,()=>{
+      .125*step+.24*side*skid,roll*step+lean*.29+side*(.195*skid-.13*catchUp),1,()=>{
       const torso=clay?.534:.613,shoulder=torso*.81;
       orb(pants,0,0,0,width*2.044,.238,width*1.6);
       tube(skin,0,torso,.007,.167,.207,.169);
@@ -212,7 +243,8 @@ export function castPair(draw,style){
           });
         }
       }else if(hybrid){
-        hybrid.outfit(look,width,step);
+        if(look.job!=='uniform')hybrid.outfit(look,width,step);
+        if(kind)hybrid.regular.details(look,width,t,step);
       }else if(woods){
         tube(ivory,0,.144,.019,.515,.039,.423);
         box('#f4ba4b',0,.327,.204,.206,.182,.022);
@@ -234,6 +266,23 @@ export function castPair(draw,style){
         if(!woods)box(clay?'#086462':'#5c8295',s*.113,torso-.075,.143,.128,.105,.059,0,-.17,s*.42,-s*.62);
         const start=[s*width*.96,shoulder,0],elbow=[s*(width+.074),.206+.21*hit,.014-.121*s*step];
         const wrist=[s*(width+.084),-.063+.78*hit,.074-.218*s*step+.243*hit];
+        if(kind&&habit){
+          // Earl tips his cap, Cal checks his watch, Gus steadies his camera,
+          // Coach signals across the aisle and Roy hooks his thumbs at his belt.
+          const target=kind==='bison'&&s===1?[.437,.626,.173,.18,.987,.312]:
+            kind==='gator'&&s===-1?[.398,.264,.165,.076,.368,.437]:
+            kind==='duck'?[.363,.165,.101,.134,.246,.313]:
+            kind==='boar'&&s===1?[.476,.382,.128,.57,.63,.243]:
+            kind==='mouse'?[.391,.252,.158,.105,.493,.281]:
+            kind==='walrus'&&s===1?[.492,.376,.235,.145,.644,.367]:
+            kind==='skunk'&&s===-1?[.439,.431,.082,.329,.849,.114]:
+            kind==='frog'&&s===1?[.424,.532,.227,.245,1.005,.29]:
+            kind==='steer'?[.42,.202,0,.165,.045,.243]:null;
+          if(target)for(let k=0;k<3;k++){
+            elbow[k]+=((k?1:s)*target[k]-elbow[k])*habit;
+            wrist[k]+=((k?1:s)*target[k+3]-wrist[k])*habit;
+          }
+        }
         if(wash&&!hit){elbow[2]=.343;elbow[1]=.287;wrist[0]=s*.061+.049*cos(t*10);wrist[1]=1.175-hips;wrist[2]=.682+.043*sin(t*10+s)}
         if(drying){
           const rub=sin(t*13)*s;
@@ -280,14 +329,23 @@ export function castPair(draw,style){
         }
         link(top,start,elbow,clay?.216:.176*limb);
         link(skin,elbow,wrist,clay?.16:.126*limb);
+        if(kind==='gator'&&s<0){
+          const [x,y,z]=wrist.map((v,i)=>v*.76+elbow[i]*.24);
+          orb('#303944',x,y,z,.152,.148,.148);
+          box('#edcf84',x,y+.056,z+.033,.081,.038,.089,2);
+        }
         orb(top,...elbow,.18*limb,.098,.179*limb);
         orb(skin,...wrist,.127,.166,.132);
         orb(skin,wrist[0]-.051*s,wrist[1]+.025,wrist[2]+.033,.055,.098,.061);
         if(s>0&&!woods)tube('#432b21',...wrist,.138,.041,.137);
       }
       const nod=p.nod&&t>=p.nod&&t-p.nod<1.2?.27*abs(sin((t-p.nod)*5.236)):0;
-      group(0,torso+(clay?.218:woods?.203:.201),.004,nod+.21*Number(wash)-.13*hit+.046*chat*sin(7*t)+.34*skid,.074*sin(t*1.53+beat)-.104*step,.05*chat,1,()=>{
-        (hybrid?.guestHead||guestHead)(t,min(1,abs(sin(t*1.1+1+beat))*16+brace),chat*abs(sin(t*12)),max(hit,skid),n,look,p.story==='hat');
+      const peek=kind==='pelican'?-.56*habit:kind==='owl'?.89*habit:kind==='gator'?.33*habit:0;
+      const dip=kind==='rooster'?.192*abs(sin(6*t))*habit:kind==='bison'||kind==='duck'?.12*habit:kind==='gator'?.28*habit:0;
+      group(0,torso+(clay?.218:woods?.203:.201),.004,nod+dip+.21*Number(wash)-.13*hit+.046*chat*sin(7*t)+.34*skid,peek+.074*sin(t*1.53+beat)-.104*step,.05*chat,1,()=>{
+        const blink=min(1,abs(sin(t*1.1+1+beat))*16+brace),talk=chat*abs(sin(t*12));
+        if(kind)hybrid.regular.face(t,blink,talk,max(hit,skid),look);
+        else (hybrid?.guestHead||guestHead)(t,blink,talk,max(hit,skid),n,look,p.story==='hat');
       });
     });
   }

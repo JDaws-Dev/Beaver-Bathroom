@@ -33,6 +33,16 @@ export function incidents(r,{bins,sinks,gap,detour,leave,enter,refresh}){
     speak();
   }
   let nextRemark=0;
+  function surprise(){
+    if(!r.reaction)line('duck',r.player,'“Who flushed a DUCK?!”',2.08);
+  }
+  let retort=0;
+  function sprayed(q){
+    if(r.elapsed<nextRemark||r.reaction)return;
+    const [clip,text]=[['window','I’m not a window!'],['fern','Do I look like a fern?!'],['shirt','My GOOD shirt!']][(retort++ + r.round)%3];
+    line(clip,q,'“'+text+'”',2);
+    nextRemark=r.elapsed+2.5;
+  }
   function stumble(q){
     // Nearby travelers can react while recovering. Keep the current exchange
     // intact and let just one customer speak if two slip together.
@@ -184,7 +194,7 @@ export function incidents(r,{bins,sinks,gap,detour,leave,enter,refresh}){
     if(!towelsOpened&&r.elapsed>14){towelsOpened=true;r.extras.push(towels)}
     speak();shuffle(dt);
   }
-  return {wash,afterWash,arrive,guest,update,finish,signFits};
+  return {wash,afterWash,arrive,guest,update,finish,signFits,surprise,sprayed};
 }
 
 export function opportunity(r){
