@@ -97,6 +97,7 @@ export function fixtures(draw,room){
   // Match the brush's path and remove deposits in the order it touches them.
   function toiletRim(index,progress,shared){
     const start=rimPhase(progress);
+    if(start>=1)return;
     for(let n=0;n<39;n++){
       const u=n/39,angle=2*PI*u;
       const patch=.52+.38*sin(angle*4+index)+.21*cos(11*angle);
@@ -175,14 +176,16 @@ export function fixtures(draw,room){
         group(.289,0,-.31,0,0,0,1,()=>{
         box(steel,.868,1.19,-.63,.134,.36,.46,2);
         box(steel,.766,1.373,-.63,.332,.035,.451,2);
-        pipe('#543829',.756,1.171,-.61,.125,.302,.125,0,0,0,PI/2);
+        // The spindle retracts into its mounting plate for the incoming roll.
+        if(j?.kind!=='roll'||progress<.24||progress>.65)
+          pipe('#543829',.756,1.171,-.61,.125,.302,.125,0,0,0,PI/2);
         if(j?.kind!=='roll'||progress>.65){
           pipe(porcelain,.746,1.171,-.61,.329,.263,.329,0,0,0,PI/2);
           box(porcelain,.72,1,-.44,.223,.348,.024);
         }
         });
       }
-      group(-.939,0,.062,0,open*1.48,0,1,()=>{
+      group(-.939,0,.062,0,open*1.645,0,1,()=>{
         box(i%3===0?'#894a2a':walnut,.936,1.549,0,1.859,2.802,.115,1);
         box('#6e3921',.936,1.526,.068,1.53,2.39,.049,1);
         box('#915530',.936,1.526,.102,1.418,2.28,.051,1);
@@ -423,9 +426,11 @@ export function arena(draw,room,actors){
     const grip=r.work?.j===r.drink?min(1,max(0,(t-.24)/.38)):
       r.work?.j===r.returnSpot?max(0,1-t/.4):r.held===r.drink?1:0;
     const j=contact(r.drink);
-    return {x:j.x+(p.x+1.03*sin(p.yaw)-.58*cos(p.yaw)-j.x)*grip,
-      y:j.y+(1.13-j.y)*grip+.14*sin(grip*PI),
-      z:j.z+(p.z+1.03*cos(p.yaw)+.58*sin(p.yaw)-j.z)*grip};
+    // Leave room for both jaws between the cup and the end backsplash.
+    j.x-=.205*r.drink.side;
+    return {x:j.x+(p.x+.67*sin(p.yaw)+.071*cos(p.yaw)-j.x)*grip,
+      y:j.y+(1.36-j.y)*grip+.14*sin(grip*PI),
+      z:j.z+(p.z+.67*cos(p.yaw)-.071*sin(p.yaw)-j.z)*grip};
   }
   function hotCoffee(r){
     const {x,y,z}=coffeePoint(r);
@@ -529,15 +534,15 @@ export function arena(draw,room,actors){
     const working=j?.kind==='clog';
     const phase=working?min(t,j.duration-t):0;
     const u=max(0,min(1,(phase-.28)/.12)),reach=u*u*(3-2*u);
-    const v=max(0,min(1,(phase-.04)/.27)),lift=v*v*(3-2*v);
-    const height=.342-.174*compression,width=.55+.096*compression;
+    const v=max(0,min(1,(phase-.012)/.166)),lift=v*v*(3-2*v);
+    const height=.342-.174*compression,width=(.55+.096*compression)*(contested?.71:1);
     const topGrip=.55-.085*lift,lowerGrip=.16;
     const axis=[.19*side,-1,.27+.13*pace*cos(step)-.43*draw];
     let lip;
     if(working){
       const target=contact(j);
       if(contested)target.x+=.225*p.lane*j.side;
-      target.y=.853;target.z+=.105*j.side;
+      target.y=.853;target.z+=(contested?.042:.105)*j.side;
       lip=localPoint(target);
       // Transform the working angle into the moving torso's coordinate system.
       const braced=localPoint({x:target.x+.042*side*j.side,y:target.y+.79,z:target.z+.315*j.side});
@@ -554,6 +559,27 @@ export function arena(draw,room,actors){
       if(working)hand[i]+=(lip[i]-axis[i]*(height+topGrip)-hand[i])*reach;
     }
 
+    if(contested&&working&&reach<1){
+      // Carry the bell and handle on the same side as the final seal.
+      const lane=p.lane*j.side,center=j.x-.19*j.side;
+      const foot=worldPoint(...hand.map((v,i)=>v+axis[i]*(topGrip+height)));
+      const cap=worldPoint(...hand.map((v,i)=>v+axis[i]*(topGrip-.82)));
+      const shift=max(0,.22-(foot.x-center)*lane,.06-(cap.x-center)*lane);
+      if(shift){
+        const paw=worldPoint(...hand);
+        paw.x+=shift*lane;
+        hand.splice(0,3,...localPoint(paw));
+      }
+    }
+    if(working&&reach<1){
+      // Carry the entire bell above the rim until centered over the water.
+      const foot=worldPoint(...hand.map((v,i)=>v+axis[i]*(topGrip+height)));
+      const clearance=(1.128-foot.y)*min(1,lift*1.6)*(1-reach**4);
+      if(clearance>0){
+        const up=localPoint({...foot,y:foot.y+clearance}),base=localPoint(foot);
+        for(let i=0;i<3;i++)hand[i]+=up[i]-base[i];
+      }
+    }
     const socket=hand.map((v,i)=>v+axis[i]*topGrip);
     group(...socket,Math.acos(-axis[1]),Math.atan2(-axis[0],-axis[2]),0,1,()=>{
       add('cup','#af3e28',0,-height/2,0,width,height,width,-4);
@@ -577,6 +603,12 @@ export function arena(draw,room,actors){
     const mop=j?.tool===0?mopTarget(j,t/j.duration):null;
     const {hand,bend,pace,step,draw}=pose;
     if(n===5){
+      if(j?.kind==='mirror'){
+        const grip=worldPoint(...hand);
+        grip.y+=.27*bend;
+        grip.z=j.z+j.side*max(.692,(grip.z-j.z)*j.side);
+        hand.splice(0,3,...localPoint(grip));
+      }
       const trigger=r.shot?.age<.143;
       group(hand[0],hand[1]-.074,hand[2]+.048,-.16-.29*bend+.56*draw-(trigger?.126:0),0,-.16*draw,1,()=>{
         add('sprayer','#28b4cd',0,-.143,0,.318,.721,.334,2);
@@ -594,50 +626,189 @@ export function arena(draw,room,actors){
     if(pose.side===1)x*=-1;
     let y=n===0?.077:.34,z=(n===0?1.35:1.19)-p.lean*.6;
     y+=pace*(.18+.08*cos(step))+.2*draw;z-=draw*.38;
-    if(j&&n!==3&&n!==4){
-      const target=mop||contact(j);
-      const [tx,ty,tz]=localPoint({...target,y:n===0?.056:target.y??.02});
-      x+=(tx+(n===1?.26*a:0)-x)*bend;
-      y+=(ty+(n===0?0:n===1?.138:-.115+.112*a)-y)*bend;
-      z+=(tz-z)*bend;
+    let joint;
+    // Set the head and its socket in world space so leaning into a job
+    // never buries the fibres in the floor or tips a brush through a rim.
+    const orient=(head,height,tilt=0)=>{
+      const point=localPoint(head);
+      [x,y,z]=point;
+      const socket=localPoint({x:head.x+sin(tilt)*height*.79,y:head.y+cos(tilt)*height*.79,z:head.z});
+      const [dx,dy,dz]=socket.map((v,i)=>v-point[i]);
+      joint={socket,pitch:Math.atan2(dz,dy),roll:Math.atan2(-dx,hypot(dy,dz))};
+    };
+    // At rest, keep a hanging implement on the aisle side of a nearby
+    // counter, wastebasket or rack. Active jobs lift clear before reaching.
+    function carry(head,radius){
+      for(const b of islands){
+        if(min(abs(head.x-b.x),abs(p.x-b.x))<b.w+radius&&abs(p.z-b.z)>b.d){
+          const side=Math.sign(p.z-b.z);
+          head.z=b.z+side*max(b.d+radius,(head.z-b.z)*side);
+        }
+        if(abs(head.z-b.z)<.64+radius&&abs(p.x-b.x)>b.w){
+          const side=Math.sign(p.x-b.x);
+          head.x=b.x+side*max(b.w+.66+radius,(head.x-b.x)*side);
+        }
+      }
+      return head;
     }
-    if(j?.kind==='bowl'){
-      const u=rimPhase(t/j.duration);
-      const angle=contested?p.lane*(.42+u*(PI-.84)):u*2*PI;
-      const [tx,ty,tz]=localPoint({
-        x:j.x+j.side*(-.19+.507*sin(angle)),y:1.175+.018*cos(t*37),
-        z:j.z+j.side*(.611*cos(angle)-plan.bowl)
-      });
-      x+=(tx-x)*bend;y+=(ty-y)*bend;z+=(tz-z)*bend;
+    if(n===0){
+      const head=worldPoint(x,y,z);
+      if(mop){
+        head.x+=(mop.x-head.x)*bend;
+        head.z+=(mop.z-head.z)*bend;
+        head.y+=(.054-head.y)*bend;
+      }
+      if(mop&&contested){
+        // Divide the spill down the middle while keeping both passes moving.
+        const lane=p.lane;
+        head.x=j.x+lane*(.49+.44*min(1,abs(head.x-j.x)));
+        head.z=j.z+.69*(head.z-j.z);
+        const paw=worldPoint(...hand);
+        paw.x=j.x+lane*max(.23,(paw.x-j.x)*lane);
+        hand.splice(0,3,...localPoint(paw));
+      }
+      head.y=max(.054,head.y);
+      orient(head,.15);
     }
-    if(j?.kind==='basin'){
-      const angle=scrubPhase(t/j.duration)*PI*2;
-      const [tx,ty,tz]=localPoint({
-        x:j.x+j.side*(.57+.062*a)*sin(angle),y:1.283+.016*cos(t*36),
-        z:j.z+j.side*((.35+.052*a)*cos(angle)-.328)
-      });
-      x+=(tx-x)*bend;y+=(ty-y)*bend;z+=(tz-z)*bend;
+    if(n===1){
+      const head=worldPoint(x,y,z),paw=worldPoint(...hand);
+      let tilt=0;
+      if(!j||j.kind==='basin')carry(head,.21);
+      if(!j){
+        head.y=max(.132,head.y);
+      }else if(j.kind==='urinal'){
+        // Turn the bristles toward the wall before reaching past the lip.
+        const phase=min(t,j.duration-t);
+        const lift=min(1,phase/.17),reach=min(1,max(0,(phase-.17)/.14));
+        tilt=j.normal*lift*PI/2;
+        // Keep the lowered head in front of the dividers.
+        head.x=j.x+j.normal*max(.927,(head.x-j.x)*j.normal);
+        head.x+=((j.x+j.normal*(.815-.705*reach))-head.x)*lift;
+        head.z+=(j.z+.069*sin(12*t)-head.z)*lift;
+        head.y+=(1.13+.096*cos(18*t)-head.y)*lift;
+        paw.x=j.x+j.normal*max(.899,(paw.x-j.x)*j.normal);
+        paw.y+=(1.076+.047*a-paw.y)*lift;
+        if(contested){
+          // One works up the back while the other sweeps the lower lip.
+          const lane=p.lane*j.normal;
+          paw.z=j.z+lane*max(.324,(paw.z-j.z)*lane);
+          if(p.lane===1){
+            tilt=0;
+            head.x+=.277*j.normal*reach;
+            head.y+=(.989-head.y)*lift;
+            head.z=j.z+lane*(.361-(.178+.052*sin(9*t))*reach);
+            paw.y-=.154*lift;
+          }else{
+            head.y+=(1.257+.038*cos(18*t)-head.y)*lift;
+            head.z=j.z+lane*(.24-.189*reach);
+            paw.y+=.125*lift;
+          }
+        }
+      }else{
+        const sink=j.kind==='basin';
+        // Raise the brush on the way in, then reach over the seat. Reverse
+        // that order on exit so the head can't take a shortcut through the rim.
+        const phase=min(t,j.duration-t);
+        const ease=(start,end)=>{
+          const q=max(0,min(1,(phase-start)/(end-start)));
+          return q*q*(3-2*q);
+        };
+        const lift=sink?ease(0,.105):ease(.03,.235);
+        const reach=sink?ease(.105,.148):ease(.225,.408);
+        const press=sink?ease(.115,.15):ease(.345,.416);
+        const u=(sink?scrubPhase:rimPhase)(t/j.duration);
+        const angle=contested?p.lane*(.5+u*(PI-1)):u*2*PI;
+        const center=sink?j.x:j.x-.19*j.side;
+        head.x+=(center+j.side*(sink?.524:.51)*sin(angle)-head.x)*reach;
+        head.z+=(j.z+j.side*(sink?.259*cos(angle)-.287:.611*cos(angle)-plan.bowl)-head.z)*reach;
+        // The top of the seat is at .9915 and the bristle tips are .159
+        // model units below the head origin. Keep the handle above the seat too.
+        head.y+=((sink?1.42:1.335)-head.y)*lift;
+        head.y+=((sink?1.162:.992)+.159*.79-head.y)*press;
+        paw.y+=((sink?1.24:1.258)+.028*cos(19*t)-paw.y)*lift;
+        if(!sink){
+          // Clear the flush pipe on the far arc and leave a handle-length of
+          // space between the grip and the socket on the near arc.
+          head.z+=j.side*.16*max(0,-cos(angle))**6*reach;
+          paw.z=j.z+j.side*max(-1.41,(paw.z-j.z)*j.side);
+        }
+        if(contested){
+          const lane=j.side*p.lane;
+          head.x=center+lane*max(.24,(head.x-center)*lane);
+          if(!sink){
+            head.x=j.x+j.side*max(-.543,min(.826,(head.x-j.x)*j.side));
+            paw.x=j.x+j.side*max(-.52,min(.83,(paw.x-j.x)*j.side));
+          }
+          paw.x=center+lane*max(.24,(paw.x-center)*lane);
+        }
+      }
+      hand.splice(0,3,...localPoint(paw));
+      orient(head,.076,tilt);
     }
-    if(n===4&&(r.held||j?.kind==='litter'||j?.kind==='drink')){
-      const [tx,ty,tz]=localPoint(r.drink&&(r.held===r.drink||j===r.drink)?coffeePoint(r):r.held||j);
-      const grip=r.held?1:min(1,t/.32);
-      x+=(tx-x)*grip;y+=(ty-y)*grip;z+=(tz-z)*grip;
+    if(n===4){
+      const coffee=r.drink&&(r.held===r.drink||j===r.drink||j===r.returnSpot);
+      const head=carry(worldPoint(x,y,z),.34);
+      if(coffee||r.held||j?.kind==='litter'){
+        const dest=coffee?coffeePoint(r):r.held||j;
+        const grip=r.held?1:min(1,t/.32);
+        if(coffee){
+          const paw=worldPoint(...hand);
+          paw.y+=(1.66-paw.y)*min(1,grip*2);
+          // While carrying a drink the grip follows Beaver, even across the room.
+          const center=j?r.drink.x-.205*r.drink.side:dest.x;
+          head.z=r.drink.z+r.drink.side*max(.63,(head.z-r.drink.z)*r.drink.side);
+          paw.x+=(center-paw.x)*min(1,grip*2);
+          head.x+=(center-head.x)*min(1,grip*2);
+          hand.splice(0,3,...localPoint(paw));
+          head.y+=(dest.y+.133-head.y)*min(1,grip*2);
+          const reach=max(0,grip*2-1);
+          head.x+=(dest.x-head.x)*reach;
+          head.z+=(dest.z-head.z)*reach;
+        }else{
+          for(const k of ['x','y','z'])head[k]+=(dest[k]-head[k])*grip;
+        }
+      }
+      orient(head,.256);
     }
     if(j?.kind==='roll'){
       // The holder takes the roll at the same instant the paw lets go.
-      const [tx,ty,tz]=localPoint(contact(j));
-      const reach=bend*min(1,max(0,(.82-t/j.duration)/.17));
+      const [tx,ty,tz]=localPoint({x:j.x+.799*j.side,y:1.171,z:j.z-.92*j.side});
+      const reach=min(1,max(0,(t/j.duration-.285)/.245),max(0,(.86-t/j.duration)/.21));
       hand[0]+=(tx-hand[0])*reach;
       hand[1]+=(ty-.22-hand[1])*reach;
       hand[2]+=(tz-.03-hand[2])*reach;
-      if(t/j.duration>.65)return {palm:true};
+      if(t/j.duration>(contested?.58:.65))return {palm:true};
+    }
+    if(j?.kind==='towels'||j?.kind==='soap'||j?.kind==='cart'){
+      const u=t/j.duration,soap=j.kind==='soap',cart=j.kind==='cart';
+      // Bring the refill to the actual dispenser, then withdraw the empty paw.
+      const reach=min(1,u/.36,(1-u)/.31);
+      const target=soap?{x:j.x+.68*j.side,y:1.4,z:j.z-.201*j.side}:
+        cart?{x:j.x+Math.sign(j.x)*.44,y:1.012,z:j.z}:
+        {x:j.x+.157*j.bin.normal,y:1.63,z:j.z};
+      const paw=carry(worldPoint(...hand),.25);
+      if(!cart)paw.y=max(paw.y,1.24);
+      hand.splice(0,3,...localPoint(paw));
+      if(contested&&soap)target.x-=j.side*(p.lane===-1?.372:0);
+      const dest=localPoint(target);
+      for(let i=0;i<3;i++)hand[i]+=(dest[i]-hand[i])*reach*reach*(3-2*reach);
+      if((cart&&u<.46)||(!cart&&u>.72))return {palm:true};
     }
     if(n===3){
-      x=hand[0];y=hand[1]+(j?.kind==='soap'?.36:.298);z=hand[2]+.03;
+      const paw=worldPoint(...hand);
+      if(!j)carry(paw,.28);
+      if(j?.kind==='roll'){
+        const u=t/j.duration;
+        const limit=contested&&p.lane===-1?.433:.793;
+        paw.x=j.x+j.side*min(u<.31?.725:limit,(paw.x-j.x)*j.side);
+      }
+      if(j?.kind==='cart')paw.x=Math.sign(j.x)*min(abs(j.x)+.44,abs(paw.x));
+      hand.splice(0,3,...localPoint(paw));
+      orient({...paw,y:paw.y+(j?.kind==='soap'?.284:j?.kind==='roll'?.235:.241)},.076);
     }
     // Join the shaft to the socket, not to the center of the tool head.
-    const socket=n===0?.15:n===4?.256:.076;
-    const ux=x-hand[0],uy=y+socket-hand[1],uz=z-hand[2];
+    const [sx,sy,sz]=joint.socket;
+    const ux=sx-hand[0],uy=sy-hand[1],uz=sz-hand[2];
     const d=max(.001,hypot(ux,uy,uz));
     const grip=n===3?{palm:true}:{axis:[ux/d,uy/d,uz/d]};
     if(n!==3){
@@ -656,8 +827,9 @@ export function arena(draw,room,actors){
     }
     const swing=mop?.swing||0;
     const turn=mop?mop.yaw-pose.yaw-swing:0;
-    const headYaw=mop?(Math.atan2(sin(2*turn),cos(2*turn))*.5+swing)*bend:.21*a;
-    group(x,y,z,0,headYaw,0,1,()=>{
+    const fixed=n===3||n===4||(contested&&j?.kind==='urinal');
+    const headYaw=fixed?0:mop?(Math.atan2(sin(2*turn),cos(2*turn))*.5+swing)*bend:.21*a;
+    const head=()=>{
       if(n===0){
         box('#2c7b76',0,.084,0,.893,.123,.338,-6);
         for(const side of [-1,1]){
@@ -674,15 +846,15 @@ export function arena(draw,room,actors){
         pipe('#186d62',0,.308,0,.14,.125,.14);
         pipe(porcelain,0,.4,.089,.05,.239,.046,0,PI/2);
       }else if(n===3){
-        const turn=j?.kind==='roll'?bend:0;
-        group(0,-.078*turn,0,0,0,-turn*PI/2,1-.29*turn,()=>{
+        const turn=j?.kind==='roll'?min(1,t/.24):0;
+        group(0,0,0,0,0,-turn*PI/2,1-.29*turn,()=>{
           pipe(porcelain,0,0,0,.468,.389,.468,-6);
           pipe('#7b573b',0,.195,0,.18,.012,.18);
-          box('#faf5e3',0,-.17,.222,.313,.367,.038,-6);
+          if(!j)box('#faf5e3',0,-.17,.222,.313,.367,.038,-6);
         });
       }else{
         const open=r.held?0:j?.kind==='litter'||j?.kind==='drink'?max(0,1-t/.38):1;
-        const span=.225+.125*open;
+        const span=r.drink&&(j===r.drink||r.held===r.drink)?.246+.04*open:.225+.125*open;
         pipe('#2b4244',0,.256,0,.114,span*2+.09,.114,2,0,0,PI/2);
         for(const side of [-1,1]){
           soft('#f1a329',side*span,.108,0,.084,.393,.173,0,0,-.17*side);
@@ -690,7 +862,8 @@ export function arena(draw,room,actors){
           pipe(steel,side*span,.26,0,.068,.156,.068,2,PI/2);
         }
       }
-    });
+    };
+    group(x,y,z,joint.pitch,0,joint.roll,1,()=>group(0,0,0,0,headYaw,0,1,head));
     return grip;
   }
   return (r,gear,view)=>{
